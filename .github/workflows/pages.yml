@@ -29,6 +29,7 @@ jobs:
           mkdir -p _site
           cp site/index.html _site/index.html
           build-board report examples/modules.json --out _site/board --title "Example SDK build board (sample data)"
+          build-board report examples/accel/accel.json --out _site/accel --title "Example AI accelerator SDK board (sample data)"
       - uses: actions/upload-pages-artifact@v3
         with:
           path: _site

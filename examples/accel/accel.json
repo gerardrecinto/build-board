@@ -1,0 +1,77 @@
+{
+  "min_coverage": 80,
+  "max_static_errors": 0,
+  "max_perf_regression_pct": 10,
+  "allowed_licenses": [
+    "Apache-2.0",
+    "BSD-3-Clause",
+    "Proprietary"
+  ],
+  "perf_baseline": "perf/baseline.json",
+  "sdk": {
+    "tag": "accel-sdk-1.2.0",
+    "modules": {
+      "firmware_sdk": "v1.2.0",
+      "runtime": "v1.2.0",
+      "compiler": "v1.1.4",
+      "model_tools": "v0.8.0"
+    }
+  },
+  "modules": {
+    "firmware_sdk": {
+      "deps": [],
+      "tag": "v1.2.0",
+      "coverage": "coverage/firmware_sdk.info",
+      "license": "Proprietary",
+      "build": {
+        "status": "passed",
+        "duration_s": 310,
+        "commit": "3f9a1c7e02"
+      },
+      "static": "static/firmware_sdk.sarif"
+    },
+    "runtime": {
+      "deps": [
+        "firmware_sdk"
+      ],
+      "tag": "v1.2.0",
+      "coverage": "coverage/runtime.info",
+      "license": "Apache-2.0",
+      "build": {
+        "status": "passed",
+        "duration_s": 420,
+        "commit": "b81d44a9c5"
+      },
+      "static": "static/runtime.sarif",
+      "perf": "perf/runtime_slow.json"
+    },
+    "compiler": {
+      "deps": [
+        "firmware_sdk"
+      ],
+      "tag": "v1.1.4",
+      "coverage": "coverage/compiler.info",
+      "license": "GPL-3.0-only",
+      "build": {
+        "status": "passed",
+        "duration_s": 655,
+        "commit": "7ce0b2d611"
+      },
+      "static": "static/compiler.sarif"
+    },
+    "model_tools": {
+      "deps": [
+        "runtime",
+        "compiler"
+      ],
+      "tag": "v0.8.0",
+      "coverage": "coverage/model_tools.info",
+      "license": "Apache-2.0",
+      "build": {
+        "status": "passed",
+        "duration_s": 96,
+        "commit": "0aa5e93f48"
+      }
+    }
+  }
+}

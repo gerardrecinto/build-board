@@ -1,0 +1,18 @@
+{
+ "results": [
+  {
+   "model": "resnet50",
+   "framework": "onnx",
+   "p50_ms": 4.1,
+   "p95_ms": 5.2,
+   "throughput": 244.0
+  },
+  {
+   "model": "bert-base",
+   "framework": "onnx",
+   "p50_ms": 13.5,
+   "p95_ms": 17.0,
+   "throughput": 70.0
+  }
+ ]
+}

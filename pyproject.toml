@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "build-board"
-version = "0.1.0"
-description = "Build order, affected modules, coverage gates and a static build and coverage page for multi-module SDK builds."
+version = "0.2.0"
+description = "Build order, affected modules, coverage, static analysis, ML perf and license gates, build history and a JSON API for multi-module SDK builds."
 readme = "README.md"
 requires-python = ">=3.10"
 license = { text = "MIT" }

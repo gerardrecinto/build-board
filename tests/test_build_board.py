@@ -106,3 +106,100 @@ def test_cli_reports_a_cycle_without_a_traceback(tmp_path, capsys):
     f.write_text(json.dumps({"modules": {"a": {"deps": ["b"]}, "b": {"deps": ["a"]}}}))
     assert main(["plan", str(f)]) == 2
     assert "cycle" in capsys.readouterr().err
+
+
+ACC = EX / "accel"
+
+
+def test_static_counts_levels_and_skips_suppressed():
+    from build_board import static
+    assert static.read(str(ACC / "static/firmware_sdk.sarif")) == {"error": 0, "warning": 3, "note": 0}
+    assert static.read(str(ACC / "static/compiler.sarif"))["error"] == 2
+
+
+def test_static_rejects_non_sarif(tmp_path):
+    from build_board import static
+    f = tmp_path / "x.sarif"
+    f.write_text("{}")
+    with pytest.raises(static.StaticError, match="not a SARIF"):
+        static.read(str(f))
+
+
+def test_perf_regression_thresholds():
+    from build_board import perf
+    base = perf.read(str(ACC / "perf/baseline.json"))
+    assert perf.compare(perf.read(str(ACC / "perf/runtime.json")), base, 10) == []
+    assert len(perf.compare(perf.read(str(ACC / "perf/runtime_slow.json")), base, 10)) == 3
+    assert perf.compare(perf.read(str(ACC / "perf/runtime_slow.json")), base, 25) == []
+
+
+def test_perf_missing_model_is_flagged():
+    from build_board import perf
+    base = {("m", "onnx"): {"p50_ms": 1.0, "p95_ms": 2.0, "throughput": 10.0}}
+    assert "not measured" in perf.compare({}, base, 10)[0]
+
+
+def test_accel_example_flags_each_planted_problem():
+    b = manifest.build(manifest.load(str(ACC / "accel.json")), str(ACC))
+    text = "\n".join(b.problems)
+    assert "compiler: 2 static analysis error(s)" in text
+    assert "GPL-3.0-only is not in allowed_licenses" in text
+    assert text.count("bert-base on onnx") == 3
+    assert len(b.problems) == 5
+    assert manifest.build(manifest.load(str(ACC / "accel_ok.json")), str(ACC)).problems == []
+
+
+def test_missing_license_is_a_problem_only_when_an_allowlist_exists():
+    data = {"allowed_licenses": ["MIT"], "modules": {"a": {}}}
+    assert any("no license declared" in p for p in manifest.build(data).problems)
+    assert manifest.build({"modules": {"a": {}}}).problems == []
+
+
+def test_record_and_history_roundtrip(tmp_path):
+    from build_board import store
+    db = store.connect(str(tmp_path / "b.db"))
+    board = manifest.build(manifest.load(str(ACC / "accel.json")), str(ACC))
+    store.record(db, board)
+    store.record(db, manifest.build(manifest.load(str(ACC / "accel_ok.json")), str(ACC)))
+    snap = store.latest(db)
+    assert snap["problems"] == 0 and len(snap["modules"]) == 4
+    assert [h["id"] for h in store.history(db, "runtime")] == [2, 1]
+    assert store.history(db, "nope") == []
+
+
+def test_rest_api_serves_latest_history_and_errors(tmp_path):
+    import threading
+    import urllib.error
+    import urllib.request
+    from http.server import ThreadingHTTPServer
+    from build_board import store
+    path = str(tmp_path / "b.db")
+    db = store.connect(path)
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), store.make_handler(path))
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    base = f"http://127.0.0.1:{srv.server_address[1]}"
+
+    def get(p):
+        try:
+            with urllib.request.urlopen(base + p) as r:
+                return r.status, json.load(r)
+        except urllib.error.HTTPError as e:
+            return e.code, json.load(e)
+
+    try:
+        assert get("/api/latest")[0] == 404
+        store.record(db, manifest.build(manifest.load(str(ACC / "accel.json")), str(ACC)))
+        code, body = get("/api/latest")
+        assert code == 200 and body["problems"] == 5
+        assert get("/api/history?module=runtime")[1][0]["status"] == "passed"
+        assert get("/api/history")[0] == 400
+        assert get("/api/health") == (200, {"ok": True})
+        assert get("/nope")[0] == 404
+    finally:
+        srv.shutdown()
+
+
+def test_cli_record(tmp_path, capsys):
+    db = tmp_path / "b.db"
+    assert main(["record", str(ACC / "accel.json"), "--db", str(db)]) == 0
+    assert "recorded snapshot 1" in capsys.readouterr().out

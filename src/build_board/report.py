@@ -35,7 +35,10 @@ def render(board: Board, title: str = "Build board") -> str:
             "<tr>"
             f"<td>{escape(r.name)}</td><td>{r.level}</td>"
             f'<td class="st {escape(r.status)}">{escape(r.status.replace("_", " "))}</td>'
-            f"<td>{cov}</td><td>{escape(r.tag or '-')}</td>"
+            f"<td>{cov}</td>"
+            f"<td>{'-' if r.static_errors is None else f'{r.static_errors} err, {r.static_warnings} warn'}</td>"
+            f"<td>{'-' if r.perf_regressions is None else ('ok' if r.perf_regressions == 0 else f'{r.perf_regressions} regressed')}</td>"
+            f"<td>{escape(r.license or '-')}</td><td>{escape(r.tag or '-')}</td>"
             f"<td>{escape(', '.join(r.deps) or '-')}</td>"
             f"<td>{'-' if r.duration_s is None else str(r.duration_s) + 's'}</td><td>{escape(r.commit or '-')}</td></tr>"
         )
@@ -53,7 +56,7 @@ def render(board: Board, title: str = "Build board") -> str:
 <div class="card"><b>{ok} of {len(board.rows)}</b>modules passed</div>
 <div class="card"><b>{'n/a' if total_cov is None else str(total_cov) + '%'}</b>line coverage, all modules</div>
 <div class="card"><b>{len(board.problems)}</b>problems</div></div>
-<div class="tw"><table><thead><tr><th>Module</th><th>Level</th><th>Build</th><th>Coverage</th><th>Tag</th><th>Depends on</th><th>Time</th><th>Commit</th></tr></thead>
+<div class="tw"><table><thead><tr><th>Module</th><th>Level</th><th>Build</th><th>Coverage</th><th>Static</th><th>Perf</th><th>License</th><th>Tag</th><th>Depends on</th><th>Time</th><th>Commit</th></tr></thead>
 <tbody>{''.join(rows)}</tbody></table></div>
 <h2>Problems</h2>{problems}
 </main></body></html>

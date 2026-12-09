@@ -4,7 +4,7 @@ import argparse
 import os
 import sys
 
-from . import __version__, graph, manifest, report
+from . import __version__, graph, manifest, report, store
 
 
 def _deps(data: dict) -> dict[str, list[str]]:
@@ -29,8 +29,20 @@ def main(argv: list[str] | None = None) -> int:
     rp.add_argument("--out", required=True, help="output directory (index.html is written inside)")
     rp.add_argument("--title", default="Build board")
 
+    rc = sub.add_parser("record", help="save this board as a snapshot in a SQLite file")
+    rc.add_argument("manifest")
+    rc.add_argument("--db", required=True)
+
+    sv = sub.add_parser("serve", help="read-only JSON API over the recorded snapshots")
+    sv.add_argument("--db", required=True)
+    sv.add_argument("--host", default="127.0.0.1")
+    sv.add_argument("--port", type=int, default=8080)
+
     args = p.parse_args(argv)
     try:
+        if args.cmd == "serve":
+            store.serve(args.db, args.host, args.port)
+            return 0
         data = manifest.load(args.manifest)
         base = os.path.dirname(os.path.abspath(args.manifest))
         if args.cmd == "plan":
@@ -48,6 +60,10 @@ def main(argv: list[str] | None = None) -> int:
                 print(prob)
             print(f"{len(board.problems)} problem(s) in {len(board.rows)} modules")
             return 1 if board.problems else 0
+        if args.cmd == "record":
+            db = store.connect(args.db)
+            print(f"recorded snapshot {store.record(db, board)} in {args.db}")
+            return 0
         os.makedirs(args.out, exist_ok=True)
         path = os.path.join(args.out, "index.html")
         with open(path, "w", encoding="utf-8") as f:
