@@ -1,0 +1,47 @@
+{
+ "version": "2.1.0",
+ "runs": [
+  {
+   "tool": {
+    "driver": {
+     "name": "sample-analyzer"
+    }
+   },
+   "results": [
+    {
+     "ruleId": "MISRA.0",
+     "level": "warning",
+     "message": {
+      "text": "sample finding"
+     }
+    },
+    {
+     "ruleId": "MISRA.1",
+     "level": "warning",
+     "message": {
+      "text": "sample finding"
+     }
+    },
+    {
+     "ruleId": "MISRA.2",
+     "level": "warning",
+     "message": {
+      "text": "sample finding"
+     }
+    },
+    {
+     "ruleId": "SUPP",
+     "level": "error",
+     "message": {
+      "text": "accepted"
+     },
+     "suppressions": [
+      {
+       "kind": "inSource"
+      }
+     ]
+    }
+   ]
+  }
+ ]
+}

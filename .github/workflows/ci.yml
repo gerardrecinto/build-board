@@ -25,3 +25,7 @@ jobs:
           build-board check examples/modules_ok.json
           build-board report examples/modules.json --out out
           test -s out/index.html
+          build-board check examples/accel/accel_ok.json
+          build-board record examples/accel/accel.json --db out/b.db
+          build-board report examples/accel/accel.json --out out2
+          test -s out2/index.html
