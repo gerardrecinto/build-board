@@ -17,10 +17,12 @@ from build_board import _theme, graph, manifest, report  # noqa: E402
 from build_board.cli import main as cli  # noqa: E402
 
 RUNS = [
-    ("plan", "build-board plan examples/modules.json", ["plan", "examples/modules.json"]),
-    ("rebuild", "build-board plan examples/modules.json --changed hal", ["plan", "examples/modules.json", "--changed", "hal"]),
-    ("check", "build-board check examples/modules.json", ["check", "examples/modules.json"]),
-    ("accel", "build-board check examples/accel/accel.json", ["check", "examples/accel/accel.json"]),
+    ("plan", "plan", "build-board plan examples/modules.json", ["plan", "examples/modules.json"]),
+    ("rebuild", "plan --changed hal", "build-board plan examples/modules.json --changed hal", ["plan", "examples/modules.json", "--changed", "hal"]),
+    ("check", "check", "build-board check examples/modules.json", ["check", "examples/modules.json"]),
+    ("accel", "check accel", "build-board check examples/accel/accel.json", ["check", "examples/accel/accel.json"]),
+    ("firmware", "check firmware", "build-board check examples/firmware/firmware_regressed.json", ["check", "examples/firmware/firmware_regressed.json"]),
+    ("formats", "check formats", "build-board check examples/static-formats/formats.json", ["check", "examples/static-formats/formats.json"]),
 ]
 
 
@@ -39,17 +41,17 @@ def run(argv):
 def classify(key, line):
     if not line:
         return ""
-    if key in ("check", "accel"):
+    if key in ("check", "accel", "firmware", "formats"):
         return "dim" if "problem(s)" in line else "bad"
     return "good" if line.startswith("level") else ""
 
 
 def build():
     runs = []
-    for key, shown, argv in RUNS:
+    for key, label, shown, argv in RUNS:
         rc, out = run(argv)
         lines = [[ln, classify(key, ln)] for ln in out.splitlines()]
-        runs.append({"key": key, "cmd": shown, "rc": rc, "lines": lines})
+        runs.append({"key": key, "label": label, "cmd": shown, "rc": rc, "lines": lines})
     data = manifest.load(os.path.join(ROOT, "examples", "modules.json"))
     board = manifest.build(data, os.path.join(ROOT, "examples"))
     nodes = [{"name": r.name, "level": r.level, "deps": r.deps, "status": r.status,
@@ -58,6 +60,8 @@ def build():
     bb["start"] = "hal"
     accel_out = next(r for r in runs if r["key"] == "accel")["lines"]
     check_out = next(r for r in runs if r["key"] == "check")["lines"]
+    fw_out = next(r for r in runs if r["key"] == "firmware")["lines"]
+    fmt_out = next(r for r in runs if r["key"] == "formats")["lines"]
 
     def find(lines, needle):
         for ln, _ in lines:
@@ -72,6 +76,10 @@ def build():
         "static": find(accel_out, "static analysis"),
         "license": find(accel_out, "license GPL"),
         "perf": find(accel_out, "p50_ms"),
+        "tests": find(fw_out, "test(s) failed"),
+        "size": find(fw_out, "budget"),
+        "klocwork": find(fmt_out, "from_klocwork"),
+        "parasoft": find(fmt_out, "from_parasoft"),
     }
     tpl = open(os.path.join(ROOT, "site", "index.template.html"), encoding="utf-8").read()
     page = (tpl.replace("{{CSS}}", _theme.CSS).replace("{{JS}}", _theme.JS)
@@ -80,7 +88,7 @@ def build():
             .replace("{{GATES}}", report.script_json(gates)))
     for key, val in gates.items():
         page = page.replace("{{G_%s}}" % key.upper(), val.replace("&", "&amp;").replace("<", "&lt;"))
-    for n in ("order", "rebuild", "cov", "static", "perf", "lic", "db", "tag"):
+    for n in ("order", "rebuild", "cov", "static", "perf", "lic", "db", "tag", "tests", "size", "bench"):
         page = page.replace("{{I_%s}}" % n.upper(), _theme.icon(n))
     if "{{" in page:
         raise SystemExit("unreplaced placeholder in template")

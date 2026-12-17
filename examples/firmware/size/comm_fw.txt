@@ -1,0 +1,5 @@
+   text	   data	    bss	    dec	    hex	filename
+    218	      0	      0	    218	     da	build/qemu/components/comm-fw/src/dma.o
+    274	      0	      0	    274	    112	build/qemu/components/comm-fw/src/frame.o
+     72	      0	      0	     72	     48	build/qemu/components/comm-fw/src/queues.o
+    214	      0	      0	    214	     d6	build/qemu/components/comm-fw/src/ringbuf.o

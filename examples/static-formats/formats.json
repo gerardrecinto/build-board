@@ -1,0 +1,9 @@
+{
+  "max_static_errors": 0,
+  "modules": {
+    "from_cppcheck": {"deps": [], "tag": "v1.0.0", "static": "cppcheck.xml", "build": {"status": "passed"}},
+    "from_sarif": {"deps": [], "tag": "v1.0.0", "static": "report.sarif", "build": {"status": "passed"}},
+    "from_klocwork": {"deps": [], "tag": "v1.0.0", "static": "klocwork.xml", "build": {"status": "passed"}},
+    "from_parasoft": {"deps": [], "tag": "v1.0.0", "static": "parasoft.xml", "build": {"status": "passed"}}
+  }
+}

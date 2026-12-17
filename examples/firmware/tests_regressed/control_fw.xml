@@ -1,0 +1,27 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites>
+  <testsuite name="t" time="0.000" tests="9" failures="2" errors="0" skipped="0" >
+    <testcase name="test_field_macros" time="0.000" >
+    </testcase>
+    <testcase name="test_reset_sequence" time="0.000" >
+    </testcase>
+    <testcase name="test_enable_during_reset_is_bad_init" time="0.000" >
+    </testcase>
+    <testcase name="test_error_codes_survive_status_register" time="0.000" >
+      <failure><![CDATA[0x1 != 0x21
+/tmp/w/components/control-fw/tests/test_control.c:85: error: Failure!]]></failure>
+    </testcase>
+    <testcase name="test_relu_job" time="0.000" >
+    </testcase>
+    <testcase name="test_bad_command_rejected" time="0.000" >
+    </testcase>
+    <testcase name="test_reference_math" time="0.000" >
+    </testcase>
+    <testcase name="test_watchdog_expires_without_kicks" time="0.000" >
+      <failure><![CDATA[0x11 != 0x31
+/tmp/w/components/control-fw/tests/test_control.c:144: error: Failure!]]></failure>
+    </testcase>
+    <testcase name="test_fw_boot_states" time="0.000" >
+    </testcase>
+  </testsuite>
+</testsuites>

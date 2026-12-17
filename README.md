@@ -88,6 +88,47 @@ Top-level settings: `max_static_errors` (default 0), `perf_baseline` (a results 
 - Static analysis is read as SARIF. Klocwork and Parasoft can export SARIF, and so can most analyzers. Suppressed results are not counted. I have tested it on sample SARIF only, not on a real Klocwork or Parasoft export.
 - Performance files hold `{"results": [{"model", "framework", "p50_ms", "p95_ms", "throughput"}]}`. A model that got more than the allowed percent slower, or lost that much throughput, is a problem. A baseline model that was not measured is a problem too. Your benchmark job writes this file, `build-board` only compares.
 
+## C and C++ firmware support
+
+A firmware SDK (C, C++, an ELF for a small core) gets the same gates. `examples/firmware/` is a four-component SDK with real output from the [ai-accelerator-firmware-library](https://github.com/gerardrecinto/ai-accelerator-firmware-library) lanes: gcovr Cobertura XML, cppcheck XML, cmocka and GoogleTest XML, and `arm-none-eabi-size` output.
+
+```
+build-board check examples/firmware/firmware.json              # exits 0
+build-board check examples/firmware/firmware_regressed.json    # a one-line mask change, seen as failing tests
+build-board report examples/firmware/firmware_regressed.json --out out
+```
+
+```
+comm_fw: flash 778 B is over the 700 B budget
+control_fw: 2 of 9 test(s) failed
+control_fw: build failed
+driver_if: 4 of 5 test(s) failed
+driver_if: build failed
+host_os_layer: 7 of 9 test(s) failed
+host_os_layer: build failed
+6 problem(s) in 4 modules
+```
+
+New module keys (all paths relative to the manifest):
+
+```json
+"comm_fw": {
+  "deps": [], "tag": "v1.0.0", "path": "components/comm-fw",
+  "coverage": "coverage/comm_fw.xml",
+  "tests": "tests/comm_fw.xml",
+  "static": "static/comm_fw.xml",
+  "size": {"report": "size/comm_fw.txt", "max_flash": 896, "max_ram": 64, "baseline": "size/comm_fw.txt", "max_growth_pct": 10},
+  "license_scan": "src/comm_fw"
+}
+```
+
+- `tests`: JUnit-style XML (ctest `--output-junit`, GoogleTest `--gtest_output=xml:`, cmocka `CMOCKA_MESSAGE_OUTPUT=xml`, pytest). Any failure or error is a problem.
+- `size`: `size` output for the module's objects. Flash is text plus data, RAM is data plus bss. Budgets and a growth limit against a baseline file.
+- `license_scan`: finds `SPDX-License-Identifier` tags in the source. The module's license comes from them, each must be on `allowed_licenses`, and `"require_spdx": true` at the top level flags source files with no tag.
+- `path` and `plan --since REF`: runs `git diff REF...HEAD`, maps changed files to modules (longest path wins) and prints the rebuild set. Files outside every module are counted on stderr.
+- Static analysis reads SARIF, cppcheck XML, Klocwork XML and Parasoft XML, detected from the file. `examples/static-formats/` has one of each.
+- `build-board bench --model NAME --framework NAME --out perf.json -- COMMAND` times any command (`--runs`, `--warmup`, `--batch`) and writes p50, p95 and throughput in the perf file format, so the same gate works for any framework.
+
 ## History and a JSON API
 
 ```
@@ -111,7 +152,9 @@ curl 'localhost:8080/api/history?module=runtime'
 ## What it does not do
 
 - It does not run builds, fetch artifacts or talk to Jenkins, Gerrit or Perforce. It reads a manifest you write.
-- It reads line coverage only, and static analysis only as SARIF. It does not run Klocwork or Parasoft, and it does not run model benchmarks.
+- It reads line coverage only. It does not run Klocwork or Parasoft: it reads their exports. The Klocwork and Parasoft XML readers follow the documented report shapes and were tested on small sample files only, so check the severity mapping on a real export (Klocwork severity codes 1 and 2 count as errors, Parasoft severities 1 and 2). SARIF is the safest input.
+- `bench` times a whole process, including start-up. It is a harness for a regression gate, not a profiler, and it measures nothing about accelerators or models by itself.
+- `plan --since` needs the manifest inside a git repository. It does not read Gerrit changes or Perforce shelves.
 - The page is a static snapshot. Regenerate it after each build. The API has no auth and no writes.
 - The dependencies are the ones you list. It does not discover them from source.
 

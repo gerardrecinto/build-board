@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Sample written for this repo in the shape of a Klocwork kwxmlreport problem list. Not exported from a real server. -->
+<errorList>
+  <problem><problemID>1</problemID><file>src/ring.c</file><line>41</line><code>NPD.FUNC.MUST</code><message>Pointer 'p' may be NULL</message><severity>Critical</severity><severityCode>1</severityCode><state>Existing</state></problem>
+  <problem><problemID>2</problemID><file>src/ring.c</file><line>88</line><code>ABV.GENERAL</code><message>Buffer overflow</message><severity>Error</severity><severityCode>2</severityCode><state>Existing</state></problem>
+  <problem><problemID>3</problemID><file>src/dma.c</file><line>12</line><code>MISRA.VAR.UNUSED</code><message>Unused variable</message><severity>Review</severity><severityCode>4</severityCode><state>Existing</state></problem>
+  <problem><problemID>4</problemID><file>src/dma.c</file><line>30</line><code>SV.TAINTED.ALLOC_SIZE</code><message>Tainted size</message><severity>Error</severity><severityCode>2</severityCode><state>Ignore</state></problem>
+</errorList>

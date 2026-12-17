@@ -35,6 +35,8 @@ def render(board: Board, title: str = "Build board") -> str:
     names = {r.name for r in board.rows}
     with_problem = {p.partition(": ")[0] for p in board.problems} & names
     total_cov = board.total_cov
+    has_tests = any(r.tests_total is not None for r in board.rows)
+    has_size = any(r.flash is not None for r in board.rows)
     rows = []
     for r in board.rows:
         low = r.cov is not None and r.cov < board.min_coverage
@@ -52,6 +54,8 @@ def render(board: Board, title: str = "Build board") -> str:
             f"<td>{cov}</td>"
             f"<td>{'-' if r.static_errors is None else f'{r.static_errors} err, {r.static_warnings} warn'}</td>"
             f"<td>{'-' if r.perf_regressions is None else ('ok' if r.perf_regressions == 0 else f'{r.perf_regressions} regressed')}</td>"
+            + (f"<td>{'-' if r.tests_total is None else (f'{r.tests_total - r.tests_failed} of {r.tests_total} pass')}</td>" if has_tests else "")
+            + (f"<td>{'-' if r.flash is None else f'{r.flash} B flash, {r.ram} B ram'}</td>" if has_size else "") +
             f"<td>{escape(r.license or '-')}</td><td>{escape(r.tag or '-')}</td>"
             f"<td>{escape(', '.join(r.deps) or '-')}</td>"
             f"<td>{'-' if r.duration_s is None else str(r.duration_s) + 's'}</td><td>{escape(r.commit or '-')}</td></tr>"
@@ -95,7 +99,7 @@ def render(board: Board, title: str = "Build board") -> str:
 <div class="chips" role="group" aria-label="Filter modules">
 <button class="chip" data-f="all" aria-pressed="true">All</button><button class="chip" data-f="bad" aria-pressed="false">With problems</button>
 <button class="chip" data-f="fail" aria-pressed="false">Failed builds</button><button class="chip" data-f="low" aria-pressed="false">Low coverage</button></div>
-<div class="card tw"><table><thead><tr><th>Module</th><th>Level</th><th>Build</th><th>Coverage</th><th>Static</th><th>Perf</th><th>License</th><th>Tag</th><th>Depends on</th><th>Time</th><th>Commit</th></tr></thead>
+<div class="card tw"><table><thead><tr><th>Module</th><th>Level</th><th>Build</th><th>Coverage</th><th>Static</th><th>Perf</th>{'<th>Tests</th>' if has_tests else ''}{'<th>Size</th>' if has_size else ''}<th>License</th><th>Tag</th><th>Depends on</th><th>Time</th><th>Commit</th></tr></thead>
 <tbody>{''.join(rows)}</tbody></table></div></section>
 <section style="padding:18px 0 10px"><h2 style="font-size:1.3rem">Problems</h2>{problems}</section>
 </main>

@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites>
+  <testsuite name="t" time="0.000" tests="10" failures="0" errors="0" skipped="0" >
+    <testcase name="test_rb_rejects_bad_size" time="0.000" >
+    </testcase>
+    <testcase name="test_rb_wraps_with_odd_sizes" time="0.000" >
+    </testcase>
+    <testcase name="test_rb_full_and_empty" time="0.000" >
+    </testcase>
+    <testcase name="test_rb_counter_wraparound" time="0.000" >
+    </testcase>
+    <testcase name="test_cmdq_roundtrip_and_drop" time="0.000" >
+    </testcase>
+    <testcase name="test_crc_known_vector" time="0.000" >
+    </testcase>
+    <testcase name="test_frame_roundtrip_with_sof_in_payload" time="0.000" >
+    </testcase>
+    <testcase name="test_frame_detects_corruption" time="0.000" >
+    </testcase>
+    <testcase name="test_dma_copy_and_ranges" time="0.000" >
+    </testcase>
+    <testcase name="test_dma_bus_error" time="0.000" >
+    </testcase>
+  </testsuite>
+</testsuites>
