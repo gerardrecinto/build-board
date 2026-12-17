@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<results version="2">
+    <cppcheck version="2.13.0"/>
+    <errors>
+        <error id="constVariable" severity="style" msg="Variable &apos;hdr&apos; can be declared as const array" verbose="Variable &apos;hdr&apos; can be declared as const array" cwe="398" file0="components/comm-fw/src/frame.c">
+            <location file="components/comm-fw/src/frame.c" line="65" column="17" info="Variable &apos;hdr&apos; can be declared as const array"/>
+            <symbol>hdr</symbol>
+        </error>
+    </errors>
+</results>

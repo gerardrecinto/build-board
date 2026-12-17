@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites>
+  <testsuite name="t" time="0.000" tests="5" failures="4" errors="0" skipped="0" >
+    <testcase name="test_open_close_and_abi" time="0.000" >
+      <failure><![CDATA[0xfffffffffffffff9 != 0
+/tmp/w/components/driver-if/tests/test_driver.c:15: error: Failure!]]></failure>
+    </testcase>
+    <testcase name="test_job_validation" time="0.000" >
+      <failure><![CDATA[0xffffffffffffffff != 0xfffffffffffffffa
+/tmp/w/components/driver-if/tests/test_driver.c:36: error: Failure!]]></failure>
+    </testcase>
+    <testcase name="test_each_op_matches_reference" time="0.000" >
+      <failure><![CDATA[0xfffffffffffffff9 != 0
+/tmp/w/components/driver-if/tests/test_driver.c:47: error: Failure!]]></failure>
+    </testcase>
+    <testcase name="test_fault_mapping_and_recovery" time="0.000" >
+      <failure><![CDATA[Test failed with exception: Segmentation fault(11)]]></failure>
+    </testcase>
+    <testcase name="test_strerror" time="0.000" >
+    </testcase>
+  </testsuite>
+</testsuites>

@@ -1,0 +1,2 @@
+   text	   data	    bss	    dec	    hex	filename
+   1252	      0	      0	   1252	    4e4	build/qemu/components/driver-if/src/driver.o

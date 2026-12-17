@@ -1,0 +1,21 @@
+{
+ "version": "2.1.0",
+ "runs": [
+  {
+   "tool": {
+    "driver": {
+     "name": "sample-analyzer"
+    }
+   },
+   "results": [
+    {
+     "ruleId": "MISRA.0",
+     "level": "warning",
+     "message": {
+      "text": "sample finding"
+     }
+    }
+   ]
+  }
+ ]
+}

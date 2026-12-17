@@ -115,6 +115,9 @@ ICONS = {
     "lic": '<rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/>',
     "db": '<ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/>',
     "tag": '<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/>',
+    "tests": '<path d="M9 3h6M10 3v6l-5 9a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-9V3"/>',
+    "size": '<rect x="3" y="7" width="18" height="10" rx="2"/><path d="M7 11v2m3-2v2m3-2v2m3-2v2"/>',
+    "bench": '<circle cx="12" cy="13" r="8"/><path d="M12 13l4-4M10 3h4"/>',
 }
 
 

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Sample written for this repo in the shape of a Parasoft C/C++test XML report. Not exported from the tool. -->
+<ResultsSession>
+  <CodingStandards>
+    <StdViols>
+      <StdViol sev="1" rule="MISRAC2012-RULE_17_2" msg="Functions shall not call themselves" locFile="src/ring.c" locStartln="22"/>
+      <StdViol sev="3" rule="MISRAC2012-RULE_8_13" msg="Pointer should point to const" locFile="src/dma.c" locStartln="9"/>
+      <StdViol sev="5" rule="MISRAC2012-DIR_4_4" msg="Sections of code should not be commented out" locFile="src/dma.c" locStartln="60"/>
+      <StdViol sev="2" rule="MISRAC2012-RULE_10_3" msg="Narrowing assignment" locFile="src/dma.c" locStartln="71" supp="true"/>
+    </StdViols>
+  </CodingStandards>
+</ResultsSession>

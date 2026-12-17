@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<testsuites>
+  <testsuite name="t" time="0.000" tests="5" failures="0" errors="0" skipped="0" >
+    <testcase name="test_open_close_and_abi" time="0.000" >
+    </testcase>
+    <testcase name="test_job_validation" time="0.000" >
+    </testcase>
+    <testcase name="test_each_op_matches_reference" time="0.000" >
+    </testcase>
+    <testcase name="test_fault_mapping_and_recovery" time="0.000" >
+    </testcase>
+    <testcase name="test_strerror" time="0.000" >
+    </testcase>
+  </testsuite>
+</testsuites>

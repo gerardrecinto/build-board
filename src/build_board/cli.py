@@ -4,11 +4,44 @@ import argparse
 import os
 import sys
 
-from . import __version__, graph, manifest, report, store
+import subprocess
+
+from . import __version__, bench, graph, manifest, report, store
 
 
 def _deps(data: dict) -> dict[str, list[str]]:
     return {m: list(v.get("deps", [])) for m, v in data["modules"].items()}
+
+
+def _changed_since(data: dict, base: str, ref: str) -> list[str]:
+    """Modules whose \"path\" contains a file changed since ref. Longest matching path wins."""
+    paths = {m: v["path"].strip("/") for m, v in data["modules"].items() if v.get("path")}
+    if not paths:
+        raise ValueError('--since needs a "path" on each module in the manifest')
+    top = subprocess.run(["git", "rev-parse", "--show-toplevel"], cwd=base, capture_output=True, text=True)
+    if top.returncode != 0:
+        raise ValueError("--since needs the manifest to be inside a git repository")
+    root = top.stdout.strip()
+    diff = subprocess.run(["git", "diff", "--name-only", f"{ref}...HEAD"], cwd=root, capture_output=True, text=True)
+    if diff.returncode != 0:
+        raise ValueError(f"git diff {ref}...HEAD failed: {diff.stderr.strip()}")
+    rel = os.path.relpath(base, root)
+    hit: set[str] = set()
+    outside = 0
+    for f in diff.stdout.splitlines():
+        owner = None
+        for m, p in paths.items():
+            full = os.path.normpath(os.path.join(rel, p)) if rel != "." else p
+            if f == full or f.startswith(full + "/"):
+                if owner is None or len(full) > len(paths[owner]):
+                    owner = m
+        if owner:
+            hit.add(owner)
+        else:
+            outside += 1
+    if outside:
+        print(f"note: {outside} changed file(s) belong to no module path", file=sys.stderr)
+    return sorted(hit)
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -19,6 +52,7 @@ def main(argv: list[str] | None = None) -> int:
     pl = sub.add_parser("plan", help="print the build order, one parallel level per line")
     pl.add_argument("manifest")
     pl.add_argument("--changed", nargs="+", metavar="MODULE", help="only the modules that must rebuild for this change")
+    pl.add_argument("--since", metavar="GIT_REF", help="use git diff against this ref and each module's \"path\" to find the changed modules")
 
     ck = sub.add_parser("check", help="exit 1 if a build failed, coverage is low, or a tag or SDK pin is wrong")
     ck.add_argument("manifest")
@@ -38,8 +72,26 @@ def main(argv: list[str] | None = None) -> int:
     sv.add_argument("--host", default="127.0.0.1")
     sv.add_argument("--port", type=int, default=8080)
 
+    bn = sub.add_parser("bench", help="time a command and write p50, p95 and throughput in the perf file format")
+    bn.add_argument("--model", required=True)
+    bn.add_argument("--framework", required=True)
+    bn.add_argument("--out", required=True, help="perf results file to create or update")
+    bn.add_argument("--runs", type=int, default=20)
+    bn.add_argument("--warmup", type=int, default=2)
+    bn.add_argument("--batch", type=int, default=1, help="items processed per run, for throughput")
+    bn.add_argument("command", nargs=argparse.REMAINDER, help="-- the command to time")
+
     args = p.parse_args(argv)
     try:
+        if args.cmd == "bench":
+            command = [c for c in args.command if c != "--"]
+            if not command:
+                print("error: give the command to time after --", file=sys.stderr)
+                return 2
+            m = bench.measure(command, args.runs, args.warmup, args.batch)
+            bench.write(args.out, args.model, args.framework, m)
+            print(f"{args.model} on {args.framework}: p50 {m['p50_ms']} ms, p95 {m['p95_ms']} ms, throughput {m['throughput']}/s -> {args.out}")
+            return 0
         if args.cmd == "serve":
             store.serve(args.db, args.host, args.port)
             return 0
@@ -47,6 +99,11 @@ def main(argv: list[str] | None = None) -> int:
         base = os.path.dirname(os.path.abspath(args.manifest))
         if args.cmd == "plan":
             deps = _deps(data)
+            if args.since:
+                changed = _changed_since(data, os.path.dirname(os.path.abspath(args.manifest)), args.since)
+                for m in graph.affected(deps, changed) if changed else []:
+                    print(m)
+                return 0
             if args.changed:
                 for m in graph.affected(deps, args.changed):
                     print(m)
