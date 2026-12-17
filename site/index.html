@@ -1,77 +1,210 @@
 <!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>build-board</title><link rel="icon" href="data:,">
-<meta name="description" content="Build order, rebuild sets, coverage gates and a build page for multi-module SDK builds.">
+<title>build-board: build order, rebuild sets and CI gates for multi-module SDKs</title>
+<meta name="description" content="One JSON manifest in. Build order, the rebuild set for a change, coverage, static analysis, perf and license gates, and a build page out. Python standard library only.">
+<meta name="color-scheme" content="light dark"><meta name="theme-color" content="#060a12">
+<meta property="og:title" content="build-board"><meta property="og:description" content="What to build first, what a change forces you to rebuild, and one page that shows it.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2306b6d4'/%3E%3Cpath d='M8 22V10m8 12V14m8 8V8' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
 <style>
-:root{--bg:#fff;--fg:#111827;--mut:#4b5563;--card:#f3f4f6;--line:#d1d5db;--link:#1d4ed8}
-@media (prefers-color-scheme:dark){:root{--bg:#0f172a;--fg:#e5e7eb;--mut:#9ca3af;--card:#1e293b;--line:#334155;--link:#93c5fd}}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.55 system-ui,-apple-system,Segoe UI,sans-serif}
-main{max-width:46rem;margin:0 auto;padding:2rem 16px 4rem}h1{margin:.2rem 0}h2{margin-top:2rem}a{color:var(--link)}.sub{color:var(--mut);margin-top:0}
-pre{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:12px;overflow-x:auto;font-size:13px;line-height:1.45;position:relative}
-.tabs{display:flex;gap:8px;flex-wrap:wrap;margin:1rem 0 .5rem}
-button{font:inherit;padding:.4rem .8rem;border:1px solid var(--line);background:var(--card);color:var(--fg);border-radius:6px;cursor:pointer}
-button[aria-pressed="true"]{border-color:var(--link);color:var(--link)}
-.cta{display:inline-block;padding:.5rem 1rem;border:1px solid var(--link);border-radius:6px;text-decoration:none;margin-right:8px}
-</style><style id="polish">/* polish:start */
-.pl-bg{position:fixed;inset:0;z-index:-1;overflow:hidden;pointer-events:none}
-.pl-bg i{position:absolute;border-radius:50%;filter:blur(90px);opacity:.28;will-change:transform}
-.pl-bg i:nth-child(1){width:46vmax;height:46vmax;left:-12vmax;top:-14vmax;background:#10b981;animation:pl-a 26s ease-in-out infinite alternate}
-.pl-bg i:nth-child(2){width:40vmax;height:40vmax;right:-14vmax;top:8vmax;background:#06b6d4;animation:pl-b 32s ease-in-out infinite alternate}
-.pl-bg i:nth-child(3){width:36vmax;height:36vmax;left:22vw;bottom:-18vmax;background:#8b5cf6;animation:pl-c 38s ease-in-out infinite alternate}
-.pl-bg:after{content:"";position:absolute;inset:0;background-image:linear-gradient(to right,rgba(127,127,127,.08) 1px,transparent 1px),linear-gradient(to bottom,rgba(127,127,127,.08) 1px,transparent 1px);background-size:44px 44px;-webkit-mask-image:linear-gradient(180deg,#000,transparent 80%);mask-image:linear-gradient(180deg,#000,transparent 80%)}
-@keyframes pl-a{to{transform:translate(9vmax,7vmax) scale(1.15)}}
-@keyframes pl-b{to{transform:translate(-8vmax,10vmax) scale(.9)}}
-@keyframes pl-c{to{transform:translate(-10vmax,-6vmax) scale(1.1)}}
-.pl-bar{position:fixed;left:0;top:0;height:3px;width:100%;transform-origin:0 50%;transform:scaleX(0);background:linear-gradient(90deg,#10b981,#06b6d4,#8b5cf6);z-index:99;pointer-events:none}
-html.pl .pl-hide{opacity:0;transform:translateY(22px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1);transition-delay:var(--d,0s)}
-html.pl .pl-hide.pl-in{opacity:1;transform:none}
-html.pl h1{background:linear-gradient(100deg,#10b981,#06b6d4 45%,#8b5cf6);background-size:200% 100%;-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;color:transparent;animation:pl-sheen 9s ease-in-out infinite alternate}
-@keyframes pl-sheen{to{background-position:100% 0}}
-html.pl .pl-lift{transition:transform .25s ease,box-shadow .25s ease,border-color .25s ease}
-html.pl .pl-lift:hover{transform:translateY(-4px);box-shadow:0 14px 34px rgba(6,182,212,.18);border-color:#06b6d4}
-html.pl pre{position:relative}
-.pl-copy{position:absolute;top:8px;right:8px;font:12px system-ui,sans-serif;padding:3px 9px;border-radius:6px;border:1px solid rgba(127,127,127,.4);background:rgba(127,127,127,.15);color:inherit;cursor:pointer;opacity:0;transition:opacity .2s}
-pre:hover .pl-copy,.pl-copy:focus{opacity:1}
-@media (hover:none){.pl-copy{opacity:1}}
-html.pl header,html.pl nav{backdrop-filter:blur(12px);-webkit-backdrop-filter:blur(12px)}
-@media (prefers-reduced-motion:reduce){.pl-bg i,html.pl h1{animation:none}html.pl .pl-hide{opacity:1;transform:none;transition:none}.pl-bar{display:none}}
-/* polish:end */
-</style>
-</head><body><main>
-<h1>build-board</h1>
-<p class="sub">What to build first, what a change forces you to rebuild, and one page that shows it.</p>
-<p>For SDKs made of many modules that depend on each other. You list the modules in one JSON file. It orders the builds, finds the rebuild set for a change, flags failed builds, low coverage and wrong SDK tags, and writes a static page.</p>
-<p><a class="cta" href="board/">Open the live example board</a><a class="cta" href="accel/">AI accelerator SDK example</a><a class="cta" href="https://github.com/gerardrecinto/build-board#try-it-in-60-seconds">Run it in 60 seconds</a></p>
-<h2>Three real runs</h2>
-<p>Output of the commands on the sample manifest in the repo. The module names are made up.</p>
-<div class="tabs" role="group" aria-label="Command">
-<button data-k="plan" aria-pressed="true">plan</button>
-<button data-k="changed" aria-pressed="false">plan --changed hal</button>
-<button data-k="check" aria-pressed="false">check</button></div>
-<pre id="out" aria-live="polite"></pre>
-<p class="sub" id="note"></p>
-<h2>Limits</h2>
-<p>It reads a manifest you write: it does not run builds or talk to Jenkins, Gerrit or Perforce. It reads line coverage from Cobertura XML or lcov, and static analysis from SARIF. It does not run Klocwork, Parasoft or model benchmarks. <a href="https://github.com/gerardrecinto/build-board#what-it-does-not-do">Full list</a>.</p>
+:root{color-scheme:light dark;--bg:#f7f8fb;--fg:#0b1220;--mut:#5a6579;--card:#fff;--card2:#f1f4f9;--line:rgba(15,23,42,.11);
+--a:#10b981;--b:#06b6d4;--c:#8b5cf6;--ok:#0b8f55;--bad:#d4281c;--warn:#a85f00;--glow:rgba(6,182,212,.20);--code:#0b1220;--codefg:#d7e2f3;
+--r:14px;--sh:0 1px 2px rgba(15,23,42,.06),0 8px 28px rgba(15,23,42,.06)}
+@media (prefers-color-scheme:dark){:root:not([data-theme=light]){--bg:#060a12;--fg:#e8edf6;--mut:#92a0b8;--card:#0d1524;--card2:#111c30;--line:rgba(148,163,184,.17);
+--ok:#3ddc97;--bad:#ff6b5e;--warn:#f5b84a;--glow:rgba(6,182,212,.26);--code:#050810;--sh:0 1px 2px rgba(0,0,0,.5),0 10px 34px rgba(0,0,0,.35)}}
+:root[data-theme=dark]{--bg:#060a12;--fg:#e8edf6;--mut:#92a0b8;--card:#0d1524;--card2:#111c30;--line:rgba(148,163,184,.17);--ok:#3ddc97;--bad:#ff6b5e;--warn:#f5b84a;--glow:rgba(6,182,212,.26);--code:#050810;--sh:0 1px 2px rgba(0,0,0,.5),0 10px 34px rgba(0,0,0,.35)}
+*{box-sizing:border-box}html{scroll-behavior:smooth;scroll-padding-top:4.5rem}
+body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.6 ui-sans-serif,system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
+a{color:inherit}code,pre,.mono{font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+.wrap{max-width:66rem;margin:0 auto;padding:0 20px}
+.skip{position:absolute;left:-999px}.skip:focus{left:12px;top:8px;z-index:200;background:var(--card);padding:8px 12px;border-radius:8px}
+:focus-visible{outline:2px solid var(--b);outline-offset:2px;border-radius:6px}
+.progress{position:fixed;inset:0 0 auto 0;height:3px;background:linear-gradient(90deg,var(--a),var(--b),var(--c));transform:scaleX(0);transform-origin:0 50%;z-index:120}
+@supports (animation-timeline:scroll()){.progress{animation:grow linear both;animation-timeline:scroll(root)}}
+@keyframes grow{to{transform:scaleX(1)}}
+.bgfx{position:fixed;inset:0;z-index:-1;pointer-events:none;overflow:hidden}
+.bgfx:before{content:"";position:absolute;inset:-20% -10% auto -10%;height:70vh;background:radial-gradient(40% 50% at 25% 30%,color-mix(in oklab,var(--a) 22%,transparent),transparent 70%),radial-gradient(35% 45% at 75% 20%,color-mix(in oklab,var(--c) 20%,transparent),transparent 70%),radial-gradient(40% 50% at 55% 60%,color-mix(in oklab,var(--b) 18%,transparent),transparent 70%);filter:blur(30px);animation:drift 28s ease-in-out infinite alternate}
+.bgfx:after{content:"";position:absolute;inset:0;background-image:linear-gradient(var(--line) 1px,transparent 1px),linear-gradient(90deg,var(--line) 1px,transparent 1px);background-size:56px 56px;mask-image:radial-gradient(70% 60% at 50% 0,#000,transparent 75%);-webkit-mask-image:radial-gradient(70% 60% at 50% 0,#000,transparent 75%);opacity:.55}
+@keyframes drift{to{transform:translate3d(3%,6%,0) scale(1.08)}}
+nav.top{position:sticky;top:0;z-index:100;backdrop-filter:saturate(1.4) blur(14px);-webkit-backdrop-filter:saturate(1.4) blur(14px);background:color-mix(in oklab,var(--bg) 72%,transparent);border-bottom:1px solid var(--line)}
+nav.top .wrap{display:flex;align-items:center;gap:18px;height:56px}
+.logo{font-weight:700;letter-spacing:-.01em;text-decoration:none;display:flex;gap:9px;align-items:center}
+.logo i{width:20px;height:20px;border-radius:6px;background:conic-gradient(from 210deg,var(--a),var(--b),var(--c),var(--a));display:block}
+nav.top a.l{color:var(--mut);text-decoration:none;font-size:14px}nav.top a.l:hover{color:var(--fg)}.sp{flex:1}
+.ib{border:1px solid var(--line);background:var(--card);color:var(--fg);width:36px;height:36px;border-radius:10px;cursor:pointer;display:grid;place-items:center;font:inherit}
+.ib:hover{border-color:var(--b)}
+.btn{display:inline-flex;align-items:center;gap:8px;padding:.62rem 1.05rem;border-radius:11px;border:1px solid var(--line);background:var(--card);color:var(--fg);text-decoration:none;font-weight:600;font-size:15px;transition:transform .2s,box-shadow .2s,border-color .2s}
+.btn:hover{transform:translateY(-2px);box-shadow:0 10px 26px var(--glow);border-color:var(--b)}
+.btn.p{background:linear-gradient(120deg,var(--a),var(--b));color:#04110c;border-color:transparent}
+.hero{padding:64px 0 36px}.hg{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.08fr);gap:44px;align-items:center}@media(max-width:940px){.hg{grid-template-columns:1fr;gap:28px}}.eyebrow{display:inline-flex;gap:8px;align-items:center;font-size:13px;padding:5px 12px;border:1px solid var(--line);border-radius:99px;background:color-mix(in oklab,var(--card) 80%,transparent);color:var(--mut)}
+.eyebrow b{width:7px;height:7px;border-radius:50%;background:var(--a);box-shadow:0 0 0 0 var(--a);animation:ping 2.4s infinite}
+@keyframes ping{70%{box-shadow:0 0 0 8px transparent}100%{box-shadow:0 0 0 0 transparent}}
+h1{font-size:clamp(2.1rem,5.4vw,3.7rem);line-height:1.05;letter-spacing:-.035em;margin:18px 0 14px;max-width:16ch}
+h1 em{font-style:normal;background:linear-gradient(100deg,var(--a),var(--b) 50%,var(--c));-webkit-background-clip:text;background-clip:text;color:transparent;background-size:200% 100%;animation:sheen 8s ease-in-out infinite alternate}
+@keyframes sheen{to{background-position:100% 0}}
+.lead{font-size:clamp(1.05rem,2vw,1.2rem);color:var(--mut);max-width:40rem;margin:0 0 22px}
+.row{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.pill{display:inline-flex;align-items:center;gap:10px;background:var(--code);color:var(--codefg);border:1px solid var(--line);border-radius:12px;padding:9px 10px 9px 14px;font:14px ui-monospace,Menlo,monospace;max-width:100%}
+.pill span{overflow:auto;white-space:nowrap;min-width:0}.row>.pill{min-width:0;flex:1 1 20rem}.hg>*{min-width:0}.term .bar{flex-wrap:wrap}.pill button{flex:none;border:0;background:rgba(255,255,255,.1);color:inherit;border-radius:8px;padding:5px 10px;font:12px system-ui;cursor:pointer}
+.pill button:hover{background:rgba(255,255,255,.2)}
+section{padding:54px 0}h2{font-size:clamp(1.5rem,3.2vw,2.1rem);letter-spacing:-.025em;margin:0 0 8px}.sub{color:var(--mut);margin:0 0 24px;max-width:42rem}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);box-shadow:var(--sh)}
+.term{background:var(--code);color:var(--codefg);border-radius:var(--r);border:1px solid var(--line);box-shadow:var(--sh);overflow:hidden}
+.term .bar{display:flex;gap:8px;align-items:center;padding:10px 14px;border-bottom:1px solid rgba(255,255,255,.08)}
+.term .bar i{width:11px;height:11px;border-radius:50%;background:#3a4558}.term .bar i:nth-child(1){background:#ff5f57}.term .bar i:nth-child(2){background:#febc2e}.term .bar i:nth-child(3){background:#28c840}
+.tabs{display:flex;gap:6px;margin-left:12px;flex-wrap:wrap}.tabs button{border:1px solid transparent;background:transparent;color:#8da0bd;border-radius:8px;padding:3px 10px;font:12px ui-monospace,monospace;cursor:pointer}
+.tabs button[aria-selected=true]{background:rgba(255,255,255,.1);color:#fff;border-color:rgba(255,255,255,.14)}
+.term pre{margin:0;padding:16px 18px;min-height:15.5rem;font-size:13.5px;line-height:1.65;overflow:auto;white-space:pre}
+.term .ps{color:#6ee7b7}.term .bad{color:#ff8a80}.term .good{color:#6ee7b7}.term .dim{color:#7d8ba3}.term .caret{display:inline-block;width:.55em;height:1.05em;background:#d7e2f3;vertical-align:-.2em;animation:blink 1s steps(1) infinite}
+@keyframes blink{50%{opacity:0}}
+.bento{display:grid;grid-template-columns:repeat(6,1fr);gap:14px}.tile{grid-column:span 2;position:relative;padding:20px;overflow:hidden;isolation:isolate}
+.tile.w{grid-column:span 3}.tile h3{margin:0 0 6px;font-size:1.02rem;letter-spacing:-.01em}.tile p{margin:0 0 12px;color:var(--mut);font-size:14.5px}
+.tile code{display:block;background:var(--card2);border:1px solid var(--line);border-radius:9px;padding:8px 10px;font-size:12.5px;color:var(--fg);overflow:auto;white-space:pre-wrap;word-break:break-word}
+.tile:before{content:"";position:absolute;inset:0;z-index:-1;opacity:0;transition:opacity .3s;background:radial-gradient(260px circle at var(--mx,50%) var(--my,0%),var(--glow),transparent 65%)}
+.tile:hover:before{opacity:1}.tile:hover{border-color:color-mix(in oklab,var(--b) 55%,var(--line))}
+.ico{width:34px;height:34px;border-radius:10px;display:grid;place-items:center;margin-bottom:12px;background:linear-gradient(135deg,color-mix(in oklab,var(--a) 28%,transparent),color-mix(in oklab,var(--c) 26%,transparent));border:1px solid var(--line)}
+.ico svg{width:18px;height:18px;stroke:var(--fg);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:820px){.bento{grid-template-columns:1fr 1fr}.tile,.tile.w{grid-column:span 2}}
+@media(max-width:560px){.bento{grid-template-columns:1fr}.tile,.tile.w{grid-column:auto}nav.top a.l.h{display:none}}
+.gw{padding:14px;overflow:auto}svg.g{display:block;width:100%;min-width:640px;height:auto}
+svg.g .node{cursor:pointer;outline:none}svg.g .node rect{fill:var(--card2);stroke:var(--line);stroke-width:1.2;transition:fill .25s,stroke .25s,opacity .25s,transform .25s}
+svg.g .node text{fill:var(--fg);font:600 13px ui-sans-serif,system-ui,sans-serif;pointer-events:none}svg.g .node .t2{fill:var(--mut);font:11px ui-monospace,monospace;font-weight:400}
+svg.g .node circle{transition:fill .25s}svg.g .s-passed circle{fill:var(--ok)}svg.g .s-failed circle{fill:var(--bad)}svg.g .s-unstable circle,svg.g .s-running circle,svg.g .s-not_built circle{fill:var(--warn)}
+svg.g .node:hover rect,svg.g .node:focus-visible rect{stroke:var(--b)}
+svg.g .edge{fill:none;stroke:var(--line);stroke-width:1.6;transition:stroke .3s,opacity .3s}svg.g .edge{stroke:color-mix(in oklab,var(--mut) 45%,transparent)}
+svg.g.sel .node:not(.hit) {opacity:.32}svg.g.sel .edge:not(.hit){opacity:.12}
+svg.g .node.hit rect{fill:color-mix(in oklab,var(--b) 16%,var(--card2));stroke:var(--b)}svg.g .node.src rect{fill:color-mix(in oklab,var(--c) 22%,var(--card2));stroke:var(--c);stroke-width:2}
+svg.g .edge.hit{stroke:var(--b);stroke-width:2.2;stroke-dasharray:7 7;animation:flow .9s linear infinite}
+@keyframes flow{to{stroke-dashoffset:-14}}
+.lv{fill:var(--mut);font:600 11px ui-sans-serif,sans-serif;letter-spacing:.08em;text-transform:uppercase}
+.read{display:flex;flex-wrap:wrap;gap:10px 22px;align-items:center;padding:12px 16px;border-top:1px solid var(--line);font-size:14px;color:var(--mut)}
+.read b{color:var(--fg)}
+.cmp{display:grid;gap:10px;padding:16px;border-top:1px solid var(--line)}.cmp div{display:grid;grid-template-columns:9.5rem 1fr 4.2rem;gap:12px;align-items:center;font-size:13.5px}
+.track{height:12px;border-radius:99px;background:var(--card2);overflow:hidden;border:1px solid var(--line)}.track i{display:block;height:100%;width:100%;transform-origin:0 50%;transform:scaleX(var(--w,1));transition:transform .8s cubic-bezier(.2,.8,.2,1);background:linear-gradient(90deg,var(--a),var(--b))}
+.track.alt i{background:linear-gradient(90deg,var(--c),var(--b))}.cmp .n{text-align:right;font-variant-numeric:tabular-nums}
+.kpis{display:grid;grid-template-columns:repeat(auto-fit,minmax(10.5rem,1fr));gap:12px;margin:18px 0}.kpi{padding:16px 18px}.kpi b{display:block;font-size:2rem;letter-spacing:-.03em;line-height:1.1}.kpi span{color:var(--mut);font-size:13.5px}
+.kpi.bad b{color:var(--bad)}.kpi.good b{color:var(--ok)}
+.chips{display:flex;gap:8px;flex-wrap:wrap;margin:14px 0}.chip{border:1px solid var(--line);background:var(--card);color:var(--mut);border-radius:99px;padding:5px 13px;font:600 13px system-ui;cursor:pointer}
+.chip[aria-pressed=true]{color:var(--fg);border-color:var(--b);background:color-mix(in oklab,var(--b) 12%,var(--card))}
+.tw{overflow-x:auto}table{border-collapse:separate;border-spacing:0;width:100%;font-size:14px}
+th{position:sticky;top:0;text-align:left;color:var(--mut);font-weight:600;font-size:12px;letter-spacing:.05em;text-transform:uppercase;padding:10px 12px;border-bottom:1px solid var(--line);background:var(--card);white-space:nowrap}
+td{padding:11px 12px;border-bottom:1px solid var(--line);white-space:nowrap;vertical-align:middle}tbody tr{transition:background .2s}tbody tr:hover,tbody tr.on{background:color-mix(in oklab,var(--b) 8%,transparent)}
+td:first-child,th:first-child{position:sticky;left:0;background:var(--card);font-weight:600;z-index:1}
+.st{display:inline-flex;align-items:center;gap:7px;font-weight:600;font-size:13px;padding:3px 10px 3px 8px;border-radius:99px;border:1px solid var(--line)}.st:before{content:"";width:8px;height:8px;border-radius:50%;background:currentColor}
+.st.passed{color:var(--ok)}.st.failed{color:var(--bad)}.st.unstable,.st.running,.st.not_built{color:var(--warn)}
+.cov{display:inline-flex;align-items:center;gap:9px;font-variant-numeric:tabular-nums}.cov .track{width:84px;height:8px}.cov.low .track i{background:var(--bad)}
+.cov .track i{transform:scaleX(0);animation:fill .9s cubic-bezier(.2,.8,.2,1) .15s forwards;width:var(--p)}@keyframes fill{to{transform:none}}
+.probs{display:grid;gap:10px;padding:0;list-style:none;margin:12px 0 0}.probs li{display:flex;gap:12px;align-items:baseline;padding:12px 14px;border:1px solid var(--line);border-left:3px solid var(--bad);border-radius:10px;background:var(--card)}
+.probs .m{font:600 12px ui-monospace,monospace;background:var(--card2);padding:2px 8px;border-radius:7px;border:1px solid var(--line)}
+.okbox{padding:14px 16px;border:1px solid var(--line);border-left:3px solid var(--ok);border-radius:10px;background:var(--card);color:var(--ok);font-weight:600}
+.two{display:grid;grid-template-columns:1fr 1fr;gap:14px}@media(max-width:720px){.two{grid-template-columns:1fr}}
+.live{padding:22px;text-decoration:none;display:block;transition:transform .25s,box-shadow .25s,border-color .25s}.live:hover{transform:translateY(-4px);box-shadow:0 16px 40px var(--glow);border-color:var(--b)}
+.live h3{margin:0 0 4px}.live p{margin:0;color:var(--mut);font-size:14.5px}.live .go{display:inline-block;margin-top:12px;font-weight:600;color:var(--b)}
+footer{padding:36px 0 56px;color:var(--mut);font-size:14px;border-top:1px solid var(--line)}
+.rv{opacity:0;transform:translateY(18px);transition:opacity .7s cubic-bezier(.2,.7,.2,1),transform .7s cubic-bezier(.2,.7,.2,1);transition-delay:var(--d,0s)}.rv.in{opacity:1;transform:none}
+@media (prefers-reduced-motion:reduce){*,*:before,*:after{animation:none!important;transition:none!important}.rv{opacity:1;transform:none}html{scroll-behavior:auto}.cov .track i{transform:none}.progress{display:none}}
+.noscript .rv{opacity:1;transform:none}
+</style></head><body>
+<a class="skip" href="#main">Skip to content</a><div class="progress" aria-hidden="true"></div><div class="bgfx" aria-hidden="true"></div>
+<nav class="top"><div class="wrap"><a class="logo" href="#"><i></i>build-board</a><span class="sp"></span>
+<a class="l h" href="#graph">Graph</a><a class="l h" href="#gates">Gates</a><a class="l h" href="#live">Live boards</a>
+<a class="l" href="https://github.com/gerardrecinto/build-board">GitHub</a>
+<button class="ib" id="theme" aria-label="Toggle light and dark">&#9680;</button></div></nav>
+
+<main id="main">
+<header class="wrap hero"><div class="hg"><div>
+<span class="eyebrow"><b></b>Python 3.10+, standard library only</span>
+<h1>Know what to build first, and <em>what a change breaks.</em></h1>
+<p class="lead">Describe your SDK modules in one JSON file. build-board gives you the build order, the rebuild set for any change, the gates that fail, and one page that shows all of it.</p>
+<div class="row">
+<div class="pill"><span id="inst">pip install git+https://github.com/gerardrecinto/build-board</span><button type="button" data-copy="pip install git+https://github.com/gerardrecinto/build-board">Copy</button></div>
+<a class="btn p" href="board/">Open a live board</a><a class="btn" href="https://github.com/gerardrecinto/build-board#try-it-in-60-seconds">Run it in 60 seconds</a></div></div>
+<div><div class="term rv" id="term"><div class="bar"><i></i><i></i><i></i>
+<div class="tabs" role="tablist" aria-label="Real runs on the sample manifests"></div></div>
+<pre id="tp" aria-live="polite"></pre></div>
+<p class="sub" style="margin:12px 2px 0;font-size:14px">Real output from the commands, run on the sample manifests in the repo. The module names are made up.</p></div></div>
+</header>
+
+<section id="graph"><div class="wrap">
+<h2 class="rv">Touch a module. See what it takes down with it.</h2>
+<p class="sub rv">This is the sample SDK as a graph. Columns are build levels: modules in the same column can build in parallel. Select one and everything that depends on it lights up, in the order it rebuilds.</p>
+<div class="card rv"><div class="gw"><svg class="g" viewBox="0 0 1126 88" role="group" aria-label="Module dependency graph. Select a module to see what it forces you to rebuild."><text class="lv" x="4" y="14">level 0</text><text class="lv" x="246" y="14">level 1</text><text class="lv" x="488" y="14">level 2</text><text class="lv" x="730" y="14">level 3</text><text class="lv" x="972" y="14">level 4</text><path class="edge" data-from="driver" data-to="hal" d="M154 55 C200.0 55 200.0 55 246 55"/><path class="edge" data-from="hal" data-to="runtime" d="M396 55 C442.0 55 442.0 55 488 55"/><path class="edge" data-from="runtime" data-to="profiler" d="M638 55 C684.0 55 684.0 55 730 55"/><path class="edge" data-from="runtime" data-to="sdk_tools" d="M638 55 C805.0 55 805.0 55 972 55"/><path class="edge" data-from="profiler" data-to="sdk_tools" d="M880 55 C926.0 55 926.0 55 972 55"/><g class="node s-passed" data-m="driver" tabindex="0" role="button" aria-label="driver, passed"><rect x="4" y="30" width="150" height="50" rx="11"/><circle cx="20" cy="48" r="4.5"/><text x="33" y="52">driver</text><text class="t2" x="33" y="69">v1.8.0 · 212s</text></g><g class="node s-passed" data-m="hal" tabindex="0" role="button" aria-label="hal, passed"><rect x="246" y="30" width="150" height="50" rx="11"/><circle cx="262" cy="48" r="4.5"/><text x="275" y="52">hal</text><text class="t2" x="275" y="69">v1.3.2 · 148s</text></g><g class="node s-passed" data-m="runtime" tabindex="0" role="button" aria-label="runtime, passed"><rect x="488" y="30" width="150" height="50" rx="11"/><circle cx="504" cy="48" r="4.5"/><text x="517" y="52">runtime</text><text class="t2" x="517" y="69">v2.4.0 · 395s</text></g><g class="node s-failed" data-m="profiler" tabindex="0" role="button" aria-label="profiler, failed"><rect x="730" y="30" width="150" height="50" rx="11"/><circle cx="746" cy="48" r="4.5"/><text x="759" y="52">profiler</text><text class="t2" x="759" y="69">v0.9.1 · 87s</text></g><g class="node s-passed" data-m="sdk_tools" tabindex="0" role="button" aria-label="sdk_tools, passed"><rect x="972" y="30" width="150" height="50" rx="11"/><circle cx="988" cy="48" r="4.5"/><text x="1001" y="52">sdk_tools</text><text class="t2" x="1001" y="69">v2.4.0 · 60s</text></g></svg></div>
+<div class="read" id="readout"></div>
+<div class="cmp" id="cmp"><div class="a"><span class="lab">Rebuild everything</span><span class="track"><i style="--w:1"></i></span><span class="n"></span></div>
+<div class="b"><span class="lab"></span><span class="track alt"><i style="--w:1"></i></span><span class="n"></span></div></div></div>
+<p class="sub" style="margin:10px 2px 0;font-size:14px">Times are the sample build durations from the manifest. The rebuild sets come from the same code as <code class="mono">build-board plan --changed</code>.</p>
+</div></section>
+
+<section id="gates"><div class="wrap">
+<h2 class="rv">The gates, with the exact words they print</h2>
+<p class="sub rv"><code class="mono">build-board check</code> exits 1 on any of these. Each line below is real output on the sample manifests, which are broken on purpose.</p>
+<div class="bento">
+<div class="card tile rv"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h14M4 18h8"/><path d="m17 5 3 3-3 3"/></svg></span><h3>Build order</h3><p>Parallel levels, with a named cycle if there is one.</p><code>level 0: driver
+level 1: hal
+level 2: runtime</code></div>
+<div class="card tile rv"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20 11a8 8 0 1 0-2.3 5.7"/><path d="M20 4v7h-7"/></svg></span><h3>Rebuild set</h3><p>What a change forces you to rebuild, in order.</p><code>build-board plan m.json --changed hal</code></div>
+<div class="card tile rv"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.3"/></svg></span><h3>SDK tag pins</h3><p>The bundle must point at the module's current tag.</p><code>profiler: SDK bundle pins v0.9.0 but the module is tagged v0.9.1</code></div>
+<div class="card tile rv"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V9m6 11V4m6 16v-8m4 8H2"/></svg></span><h3>Coverage</h3><p>Per module, from Cobertura XML or lcov. The total adds lines, it does not average percents.</p><code>profiler: coverage 60.0% is below 80%</code></div>
+<div class="card tile rv"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/><path d="m9 12 2 2 4-4"/></svg></span><h3>Static analysis</h3><p>Reads SARIF. Suppressed results are not counted.</p><code>compiler: 2 static analysis error(s), limit is 0</code></div>
+<div class="card tile rv"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 17l5-5 4 4 8-9"/><path d="M14 7h6v6"/></svg></span><h3>ML model performance</h3><p>Compares your benchmark results to a baseline.</p><code>runtime: bert-base on onnx p50_ms 13.5 is 20.5% over baseline 11.2</code></div>
+<div class="card tile rv"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="4" y="3" width="16" height="18" rx="2"/><path d="M8 8h8M8 12h8M8 16h5"/></svg></span><h3>License allowlist</h3><p>A license off the list, or none declared, is a problem.</p><code>compiler: license GPL-3.0-only is not in allowed_licenses</code></div>
+<div class="card tile rv"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 6h10M4 12h14M4 18h8"/><path d="m17 5 3 3-3 3"/></svg></span><h3>Failed dependencies</h3><p>A module that passed on top of one that did not.</p><code>sdk_tools: passed, but its dependency profiler is failed</code></div>
+<div class="card tile rv"><span class="ico"><svg viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v6c0 1.7 3.6 3 8 3s8-1.3 8-3V6"/><path d="M4 12v6c0 1.7 3.6 3 8 3s8-1.3 8-3v-6"/></svg></span><h3>History and API</h3><p>SQLite snapshots and a read-only JSON API.</p><code>build-board record m.json --db b.db
+build-board serve --db b.db</code></div>
+</div></div></section>
+
+<section id="live"><div class="wrap">
+<h2 class="rv">Two live boards</h2>
+<p class="sub rv">Generated by the Pages workflow from the sample manifests on every push. Sort, filter and click a module.</p>
+<div class="two">
+<a class="card live rv" href="board/"><h3>SDK build board</h3><p>Five modules, a failed build, low coverage and a stale tag pin.</p><span class="go">Open the board &rarr;</span></a>
+<a class="card live rv" href="accel/"><h3>AI accelerator SDK board</h3><p>Static analysis, ML model performance and license gates on a firmware SDK.</p><span class="go">Open the board &rarr;</span></a></div>
+</div></section>
+
+<section><div class="wrap">
+<h2 class="rv">What it does not do</h2>
+<p class="sub rv" style="max-width:48rem">It reads a manifest you write. It does not run builds or talk to Jenkins, Gerrit or Perforce. It reads line coverage from Cobertura XML or lcov and static analysis from SARIF. It does not run Klocwork, Parasoft or model benchmarks, and the SARIF reader has only been tested on sample files. The JSON API uses the standard library server: put your own proxy and auth in front before sharing it. <a href="https://github.com/gerardrecinto/build-board#what-it-does-not-do">Full list</a>.</p>
+</div></section>
 </main>
+<footer><div class="wrap">build-board, MIT. Page generated from the repo by <span class="mono">tools/gen_site.py</span>. <a href="https://github.com/gerardrecinto/build-board">Source</a></div></footer>
+
+<script>window.BB={"rebuild": {"driver": ["driver", "hal", "runtime", "profiler", "sdk_tools"], "hal": ["hal", "runtime", "profiler", "sdk_tools"], "runtime": ["runtime", "profiler", "sdk_tools"], "profiler": ["profiler", "sdk_tools"], "sdk_tools": ["sdk_tools"]}, "dur": {"driver": 212, "hal": 148, "runtime": 395, "profiler": 87, "sdk_tools": 60}, "start": "hal"};</script>
 <script>
-const OUT={"plan": "level 0: driver\nlevel 1: hal\nlevel 2: runtime\nlevel 3: profiler\nlevel 4: sdk_tools", "changed": "hal\nruntime\nprofiler\nsdk_tools", "check": "profiler: coverage 60.0% is below 80%\nprofiler: SDK bundle pins v0.9.0 but the module is tagged v0.9.1\nprofiler: build failed\nsdk_tools: passed, but its dependency profiler is failed\n4 problem(s) in 5 modules"};
-const NOTE={plan:"One line per build stage. Modules on the same line can build in parallel.",changed:"Only what must rebuild after touching hal, in build order.",check:"Exits 1: the sample has a failed build, low coverage and a stale SDK pin on purpose."};
-const pre=document.getElementById("out"),note=document.getElementById("note");
-function show(k){pre.textContent=OUT[k];note.textContent=NOTE[k];document.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed",b.dataset.k===k));}
-document.querySelectorAll("button").forEach(b=>b.addEventListener("click",()=>show(b.dataset.k)));show("plan");
-</script><script id="polish">/* polish:start */
-(function(){try{
-var d=document,h=d.documentElement;h.classList.add("pl");
-var bg=d.createElement("div");bg.className="pl-bg";bg.setAttribute("aria-hidden","true");bg.innerHTML="<i></i><i></i><i></i>";d.body.insertBefore(bg,d.body.firstChild);
-var bar=d.createElement("div");bar.className="pl-bar";bar.setAttribute("aria-hidden","true");d.body.appendChild(bar);
-var tick=false;function sp(){var m=h.scrollHeight-innerHeight;bar.style.transform="scaleX("+(m>0?Math.min(1,scrollY/m):0)+")";tick=false}
-addEventListener("scroll",function(){if(!tick){tick=true;requestAnimationFrame(sp)}},{passive:true});sp();
-var sel="main h2,main h3,main p,main ul,main ol,main table,main pre,main details,section h2,section h3,section p,section ul,section pre,section table,.card,.step,.panel,.box,article,.tw,.stats>div";
-var els=[].slice.call(d.querySelectorAll(sel)).filter(function(e,i,a){return a.indexOf(e)===i&&!e.closest(".rv,.reveal,.pl-hide")&&!e.closest("nav,header,footer")});
-var io="IntersectionObserver" in window?new IntersectionObserver(function(es){es.forEach(function(x){if(x.isIntersecting){x.target.classList.add("pl-in");io.unobserve(x.target)}})},{rootMargin:"0px 0px -6% 0px",threshold:.06}):null;
-els.forEach(function(e,i){e.classList.add("pl-hide");e.style.setProperty("--d",(i%4)*.06+"s");if(/card|step|panel|box/.test(e.className))e.classList.add("pl-lift");io?io.observe(e):e.classList.add("pl-in")});
-d.querySelectorAll("pre").forEach(function(p){if(p.querySelector(".pl-copy"))return;var b=d.createElement("button");b.type="button";b.className="pl-copy";b.textContent="Copy";b.addEventListener("click",function(){var t=p.innerText.replace(/Copy$/,"").trim();(navigator.clipboard?navigator.clipboard.writeText(t):Promise.reject()).then(function(){b.textContent="Copied"},function(){b.textContent="Press Ctrl+C"});setTimeout(function(){b.textContent="Copy"},1600)});p.appendChild(b)});
-}catch(e){}})();
-/* polish:end */
+(function(){var d=document,h=d.documentElement;
+var T=localStorage.getItem("bb-theme");if(T)h.dataset.theme=T;
+var tb=d.getElementById("theme");if(tb)tb.addEventListener("click",function(){var cur=h.dataset.theme||(matchMedia("(prefers-color-scheme:dark)").matches?"dark":"light");var n=cur==="dark"?"light":"dark";h.dataset.theme=n;try{localStorage.setItem("bb-theme",n)}catch(e){}});
+var pb=d.querySelector(".progress");if(pb&&!CSS.supports("animation-timeline:scroll()")){var t=0;addEventListener("scroll",function(){if(!t){t=1;requestAnimationFrame(function(){var m=h.scrollHeight-innerHeight;pb.style.transform="scaleX("+(m>0?Math.min(1,scrollY/m):0)+")";t=0})}},{passive:true})}
+var io="IntersectionObserver" in window?new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting){e.target.classList.add("in");io.unobserve(e.target)}})},{threshold:.08,rootMargin:"0px 0px -5% 0px"}):null;
+d.querySelectorAll(".rv").forEach(function(e,i){e.style.setProperty("--d",(i%4)*.07+"s");io?io.observe(e):e.classList.add("in")});
+d.querySelectorAll("[data-copy]").forEach(function(b){b.addEventListener("click",function(){var s=b.dataset.copy;(navigator.clipboard?navigator.clipboard.writeText(s):Promise.reject()).then(function(){b.textContent="Copied"},function(){b.textContent="Select and copy"});setTimeout(function(){b.textContent="Copy"},1600)})});
+d.querySelectorAll(".tile").forEach(function(t){t.addEventListener("pointermove",function(e){var r=t.getBoundingClientRect();t.style.setProperty("--mx",e.clientX-r.left+"px");t.style.setProperty("--my",e.clientY-r.top+"px")})});
+d.querySelectorAll("[data-count]").forEach(function(el){var to=parseFloat(el.dataset.count),suf=el.dataset.suffix||"",dec=(el.dataset.count.split(".")[1]||"").length;if(matchMedia("(prefers-reduced-motion:reduce)").matches)return;var t0=null;function f(t){if(!t0)t0=t;var p=Math.min(1,(t-t0)/900),e=1-Math.pow(1-p,3);el.textContent=(to*e).toFixed(dec)+suf;if(p<1)requestAnimationFrame(f)}requestAnimationFrame(f)});
+var svg=d.querySelector("svg.g"),B=window.BB;
+if(svg&&B){var nodes=[].slice.call(svg.querySelectorAll(".node")),edges=[].slice.call(svg.querySelectorAll(".edge")),rd=d.getElementById("readout"),cmp=d.getElementById("cmp");
+var total=Object.keys(B.dur).reduce(function(s,k){return s+(B.dur[k]||0)},0);
+function sel(m){var set=m?B.rebuild[m]:null;svg.classList.toggle("sel",!!m);
+nodes.forEach(function(n){var on=set&&set.indexOf(n.dataset.m)>-1;n.classList.toggle("hit",!!on);n.classList.toggle("src",n.dataset.m===m)});
+edges.forEach(function(e){e.classList.toggle("hit",!!(set&&set.indexOf(e.dataset.from)>-1&&set.indexOf(e.dataset.to)>-1))});
+d.querySelectorAll("tbody tr[data-m]").forEach(function(r){r.classList.toggle("on",r.dataset.m===m)});
+if(rd){if(!m){rd.innerHTML="Select a module. Everything that depends on it, directly or not, lights up in build order."}else{var s=set.reduce(function(a,k){return a+(B.dur[k]||0)},0);rd.innerHTML="Change <b>"+m+"</b> and rebuild <b>"+set.length+" of "+nodes.length+"</b>: <span class=mono>"+set.join(" \u2192 ")+"</span>"}}
+if(cmp&&total){var w=m?set.reduce(function(a,k){return a+(B.dur[k]||0)},0):0;cmp.querySelector(".a i").style.setProperty("--w",1);cmp.querySelector(".b i").style.setProperty("--w",(w/total).toFixed(3));cmp.querySelector(".a .n").textContent=total+"s";cmp.querySelector(".b .n").textContent=m?w+"s":"";cmp.querySelector(".b .lab").textContent=m?"After changing "+m:"Pick a module"}}
+nodes.forEach(function(n){n.addEventListener("click",function(){sel(svg.classList.contains("sel")&&n.classList.contains("src")?null:n.dataset.m)});n.addEventListener("keydown",function(e){if(e.key==="Enter"||e.key===" "){e.preventDefault();n.dispatchEvent(new Event("click"))}})});
+d.querySelectorAll("tbody tr[data-m]").forEach(function(r){r.addEventListener("click",function(){sel(r.dataset.m)})});
+if(B.start)sel(B.start)}
+d.querySelectorAll(".chips").forEach(function(g){g.querySelectorAll(".chip").forEach(function(c){c.addEventListener("click",function(){g.querySelectorAll(".chip").forEach(function(x){x.setAttribute("aria-pressed",x===c)});var k=c.dataset.f;d.querySelectorAll("tbody tr[data-m]").forEach(function(r){r.hidden=k!=="all"&&r.dataset[k]!=="1"})})})});
+})();
+</script>
+<script>
+(function(){var RUNS=[{"key": "plan", "cmd": "build-board plan examples/modules.json", "rc": 0, "lines": [["level 0: driver", "good"], ["level 1: hal", "good"], ["level 2: runtime", "good"], ["level 3: profiler", "good"], ["level 4: sdk_tools", "good"]]}, {"key": "rebuild", "cmd": "build-board plan examples/modules.json --changed hal", "rc": 0, "lines": [["hal", ""], ["runtime", ""], ["profiler", ""], ["sdk_tools", ""]]}, {"key": "check", "cmd": "build-board check examples/modules.json", "rc": 1, "lines": [["profiler: coverage 60.0% is below 80%", "bad"], ["profiler: SDK bundle pins v0.9.0 but the module is tagged v0.9.1", "bad"], ["profiler: build failed", "bad"], ["sdk_tools: passed, but its dependency profiler is failed", "bad"], ["4 problem(s) in 5 modules", "dim"]]}, {"key": "accel", "cmd": "build-board check examples/accel/accel.json", "rc": 1, "lines": [["compiler: 2 static analysis error(s), limit is 0", "bad"], ["compiler: license GPL-3.0-only is not in allowed_licenses", "bad"], ["runtime: bert-base on onnx p50_ms 13.5 is 20.5% over baseline 11.2", "bad"], ["runtime: bert-base on onnx p95_ms 17 is 22.3% over baseline 13.9", "bad"], ["runtime: bert-base on onnx throughput 70 is 20.5% under baseline 88", "bad"], ["5 problem(s) in 4 modules", "dim"]]}],d=document,tabs=d.querySelector(".tabs"),pre=d.getElementById("tp"),rm=matchMedia("(prefers-reduced-motion:reduce)").matches,timer=null,cur=0,auto=true;
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;")}
+RUNS.forEach(function(r,i){var b=d.createElement("button");b.type="button";b.setAttribute("role","tab");b.textContent=r.cmd.replace("build-board ","").replace("examples/","").replace("modules.json","").replace("accel/accel.json","accel").trim()||r.key;b.dataset.i=i;b.setAttribute("aria-selected",i===0);b.addEventListener("click",function(){auto=false;clearTimeout(timer);show(i,true)});tabs.appendChild(b)});
+function mark(i){[].forEach.call(tabs.children,function(b,k){b.setAttribute("aria-selected",k===i)})}
+function body(r,n){var o="";for(var i=0;i<Math.min(n,r.lines.length);i++){var l=r.lines[i];o+=(l[1]?'<span class="'+l[1]+'">'+esc(l[0])+"</span>":esc(l[0]))+"\n"}return o}
+function show(i,full){cur=i;mark(i);var r=RUNS[i],head='<span class="ps">$</span> '+esc(r.cmd)+"\n";
+if(full||rm){pre.innerHTML=head+body(r,99)+(r.rc?'<span class="dim">exit '+r.rc+"</span>":'<span class="dim">exit 0</span>');return}
+var n=0,c=0;pre.innerHTML='<span class="ps">$</span> <span class="caret"></span>';
+(function typeCmd(){if(c<=r.cmd.length){pre.innerHTML='<span class="ps">$</span> '+esc(r.cmd.slice(0,c))+'<span class="caret"></span>';c++;timer=setTimeout(typeCmd,c<3?260:24)}else{timer=setTimeout(lines,260)}})();
+function lines(){if(n<=r.lines.length){pre.innerHTML=head+body(r,n)+(n<r.lines.length?'<span class="caret"></span>':'<span class="dim">exit '+r.rc+"</span>");n++;timer=setTimeout(lines,95)}else if(auto){timer=setTimeout(function(){show((cur+1)%RUNS.length,false)},3200)}}}
+var started=false;var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting&&!started){started=true;show(0,rm)}})},{threshold:.3});io.observe(d.getElementById("term"));
+})();
 </script>
 </body></html>

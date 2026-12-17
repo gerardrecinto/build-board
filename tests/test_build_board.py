@@ -203,3 +203,20 @@ def test_cli_record(tmp_path, capsys):
     db = tmp_path / "b.db"
     assert main(["record", str(ACC / "accel.json"), "--db", str(db)]) == 0
     assert "recorded snapshot 1" in capsys.readouterr().out
+
+
+def test_site_page_matches_the_tool():
+    """site/index.html is generated from real runs. If this fails: python tools/gen_site.py"""
+    import subprocess
+    import sys
+
+    root = EX.parent
+    r = subprocess.run([sys.executable, str(root / "tools" / "gen_site.py"), "--check"], capture_output=True, text=True)
+    assert r.returncode == 0, r.stdout + r.stderr
+
+
+def test_board_page_has_graph_and_data_for_every_module():
+    b = manifest.build(manifest.load(str(EX / "modules.json")), str(EX))
+    html = report.render(b)
+    assert html.count('class="node ') == len(b.rows)
+    assert '"rebuild"' in html and "hal" in html

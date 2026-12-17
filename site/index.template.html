@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>build-board: build order, rebuild sets and CI gates for multi-module SDKs</title>
+<meta name="description" content="One JSON manifest in. Build order, the rebuild set for a change, coverage, static analysis, perf and license gates, and a build page out. Python standard library only.">
+<meta name="color-scheme" content="light dark"><meta name="theme-color" content="#060a12">
+<meta property="og:title" content="build-board"><meta property="og:description" content="What to build first, what a change forces you to rebuild, and one page that shows it.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%2306b6d4'/%3E%3Cpath d='M8 22V10m8 12V14m8 8V8' stroke='white' stroke-width='3' stroke-linecap='round'/%3E%3C/svg%3E">
+<style>{{CSS}}</style></head><body>
+<a class="skip" href="#main">Skip to content</a><div class="progress" aria-hidden="true"></div><div class="bgfx" aria-hidden="true"></div>
+<nav class="top"><div class="wrap"><a class="logo" href="#"><i></i>build-board</a><span class="sp"></span>
+<a class="l h" href="#graph">Graph</a><a class="l h" href="#gates">Gates</a><a class="l h" href="#live">Live boards</a>
+<a class="l" href="https://github.com/gerardrecinto/build-board">GitHub</a>
+<button class="ib" id="theme" aria-label="Toggle light and dark">&#9680;</button></div></nav>
+
+<main id="main">
+<header class="wrap hero"><div class="hg"><div>
+<span class="eyebrow"><b></b>Python 3.10+, standard library only</span>
+<h1>Know what to build first, and <em>what a change breaks.</em></h1>
+<p class="lead">Describe your SDK modules in one JSON file. build-board gives you the build order, the rebuild set for any change, the gates that fail, and one page that shows all of it.</p>
+<div class="row">
+<div class="pill"><span id="inst">pip install git+https://github.com/gerardrecinto/build-board</span><button type="button" data-copy="pip install git+https://github.com/gerardrecinto/build-board">Copy</button></div>
+<a class="btn p" href="board/">Open a live board</a><a class="btn" href="https://github.com/gerardrecinto/build-board#try-it-in-60-seconds">Run it in 60 seconds</a></div></div>
+<div><div class="term rv" id="term"><div class="bar"><i></i><i></i><i></i>
+<div class="tabs" role="tablist" aria-label="Real runs on the sample manifests"></div></div>
+<pre id="tp" aria-live="polite"></pre></div>
+<p class="sub" style="margin:12px 2px 0;font-size:14px">Real output from the commands, run on the sample manifests in the repo. The module names are made up.</p></div></div>
+</header>
+
+<section id="graph"><div class="wrap">
+<h2 class="rv">Touch a module. See what it takes down with it.</h2>
+<p class="sub rv">This is the sample SDK as a graph. Columns are build levels: modules in the same column can build in parallel. Select one and everything that depends on it lights up, in the order it rebuilds.</p>
+<div class="card rv"><div class="gw">{{GRAPH}}</div>
+<div class="read" id="readout"></div>
+<div class="cmp" id="cmp"><div class="a"><span class="lab">Rebuild everything</span><span class="track"><i style="--w:1"></i></span><span class="n"></span></div>
+<div class="b"><span class="lab"></span><span class="track alt"><i style="--w:1"></i></span><span class="n"></span></div></div></div>
+<p class="sub" style="margin:10px 2px 0;font-size:14px">Times are the sample build durations from the manifest. The rebuild sets come from the same code as <code class="mono">build-board plan --changed</code>.</p>
+</div></section>
+
+<section id="gates"><div class="wrap">
+<h2 class="rv">The gates, with the exact words they print</h2>
+<p class="sub rv"><code class="mono">build-board check</code> exits 1 on any of these. Each line below is real output on the sample manifests, which are broken on purpose.</p>
+<div class="bento">
+<div class="card tile rv">{{I_ORDER}}<h3>Build order</h3><p>Parallel levels, with a named cycle if there is one.</p><code>level 0: driver
+level 1: hal
+level 2: runtime</code></div>
+<div class="card tile rv">{{I_REBUILD}}<h3>Rebuild set</h3><p>What a change forces you to rebuild, in order.</p><code>build-board plan m.json --changed hal</code></div>
+<div class="card tile rv">{{I_TAG}}<h3>SDK tag pins</h3><p>The bundle must point at the module's current tag.</p><code>{{G_TAG}}</code></div>
+<div class="card tile rv">{{I_COV}}<h3>Coverage</h3><p>Per module, from Cobertura XML or lcov. The total adds lines, it does not average percents.</p><code>{{G_COV}}</code></div>
+<div class="card tile rv">{{I_STATIC}}<h3>Static analysis</h3><p>Reads SARIF. Suppressed results are not counted.</p><code>{{G_STATIC}}</code></div>
+<div class="card tile rv">{{I_PERF}}<h3>ML model performance</h3><p>Compares your benchmark results to a baseline.</p><code>{{G_PERF}}</code></div>
+<div class="card tile rv">{{I_LIC}}<h3>License allowlist</h3><p>A license off the list, or none declared, is a problem.</p><code>{{G_LICENSE}}</code></div>
+<div class="card tile rv">{{I_ORDER}}<h3>Failed dependencies</h3><p>A module that passed on top of one that did not.</p><code>{{G_FAIL}}</code></div>
+<div class="card tile rv">{{I_DB}}<h3>History and API</h3><p>SQLite snapshots and a read-only JSON API.</p><code>build-board record m.json --db b.db
+build-board serve --db b.db</code></div>
+</div></div></section>
+
+<section id="live"><div class="wrap">
+<h2 class="rv">Two live boards</h2>
+<p class="sub rv">Generated by the Pages workflow from the sample manifests on every push. Sort, filter and click a module.</p>
+<div class="two">
+<a class="card live rv" href="board/"><h3>SDK build board</h3><p>Five modules, a failed build, low coverage and a stale tag pin.</p><span class="go">Open the board &rarr;</span></a>
+<a class="card live rv" href="accel/"><h3>AI accelerator SDK board</h3><p>Static analysis, ML model performance and license gates on a firmware SDK.</p><span class="go">Open the board &rarr;</span></a></div>
+</div></section>
+
+<section><div class="wrap">
+<h2 class="rv">What it does not do</h2>
+<p class="sub rv" style="max-width:48rem">It reads a manifest you write. It does not run builds or talk to Jenkins, Gerrit or Perforce. It reads line coverage from Cobertura XML or lcov and static analysis from SARIF. It does not run Klocwork, Parasoft or model benchmarks, and the SARIF reader has only been tested on sample files. The JSON API uses the standard library server: put your own proxy and auth in front before sharing it. <a href="https://github.com/gerardrecinto/build-board#what-it-does-not-do">Full list</a>.</p>
+</div></section>
+</main>
+<footer><div class="wrap">build-board, MIT. Page generated from the repo by <span class="mono">tools/gen_site.py</span>. <a href="https://github.com/gerardrecinto/build-board">Source</a></div></footer>
+
+<script>window.BB={{BB}};</script>
+<script>{{JS}}</script>
+<script>
+(function(){var RUNS={{RUNS}},d=document,tabs=d.querySelector(".tabs"),pre=d.getElementById("tp"),rm=matchMedia("(prefers-reduced-motion:reduce)").matches,timer=null,cur=0,auto=true;
+function esc(s){return s.replace(/&/g,"&amp;").replace(/</g,"&lt;")}
+RUNS.forEach(function(r,i){var b=d.createElement("button");b.type="button";b.setAttribute("role","tab");b.textContent=r.cmd.replace("build-board ","").replace("examples/","").replace("modules.json","").replace("accel/accel.json","accel").trim()||r.key;b.dataset.i=i;b.setAttribute("aria-selected",i===0);b.addEventListener("click",function(){auto=false;clearTimeout(timer);show(i,true)});tabs.appendChild(b)});
+function mark(i){[].forEach.call(tabs.children,function(b,k){b.setAttribute("aria-selected",k===i)})}
+function body(r,n){var o="";for(var i=0;i<Math.min(n,r.lines.length);i++){var l=r.lines[i];o+=(l[1]?'<span class="'+l[1]+'">'+esc(l[0])+"</span>":esc(l[0]))+"\n"}return o}
+function show(i,full){cur=i;mark(i);var r=RUNS[i],head='<span class="ps">$</span> '+esc(r.cmd)+"\n";
+if(full||rm){pre.innerHTML=head+body(r,99)+(r.rc?'<span class="dim">exit '+r.rc+"</span>":'<span class="dim">exit 0</span>');return}
+var n=0,c=0;pre.innerHTML='<span class="ps">$</span> <span class="caret"></span>';
+(function typeCmd(){if(c<=r.cmd.length){pre.innerHTML='<span class="ps">$</span> '+esc(r.cmd.slice(0,c))+'<span class="caret"></span>';c++;timer=setTimeout(typeCmd,c<3?260:24)}else{timer=setTimeout(lines,260)}})();
+function lines(){if(n<=r.lines.length){pre.innerHTML=head+body(r,n)+(n<r.lines.length?'<span class="caret"></span>':'<span class="dim">exit '+r.rc+"</span>");n++;timer=setTimeout(lines,95)}else if(auto){timer=setTimeout(function(){show((cur+1)%RUNS.length,false)},3200)}}}
+var started=false;var io=new IntersectionObserver(function(es){es.forEach(function(e){if(e.isIntersecting&&!started){started=true;show(0,rm)}})},{threshold:.3});io.observe(d.getElementById("term"));
+})();
+</script>
+</body></html>
