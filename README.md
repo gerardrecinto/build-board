@@ -19,7 +19,7 @@ python3 -m venv .venv && . .venv/bin/activate
 pip install .
 build-board plan examples/modules.json
 build-board plan examples/modules.json --changed hal
-build-board check examples/modules.json
+build-board check examples/modules_ok.json
 build-board report examples/modules.json --out site-out
 ```
 
@@ -38,9 +38,7 @@ runtime: bert-base on onnx throughput 70 is 20.5% under baseline 88
 5 problem(s) in 4 modules
 ```
 
-Output of the first example:
-
-Output:
+The first example prints the build order and changed modules. Run `build-board check examples/modules.json` to see the four failures below.
 
 ```
 level 0: driver
@@ -61,7 +59,7 @@ sdk_tools: passed, but its dependency profiler is failed
 4 problem(s) in 5 modules
 ```
 
-`check` exits 1 because the sample is broken on purpose. `examples/modules_ok.json` exits 0. Open `site-out/index.html` for the page. The modules in `examples/` are made-up sample data.
+The failing example exits 1 by design. The quick start checks `modules_ok.json` and exits 0. Open `site-out/index.html` for the page. The modules in `examples/` are made-up sample data.
 
 ## The manifest
 
