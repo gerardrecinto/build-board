@@ -2,6 +2,9 @@
 
 [![CI](https://github.com/gerardrecinto/build-board/actions/workflows/ci.yml/badge.svg)](https://github.com/gerardrecinto/build-board/actions/workflows/ci.yml)
 
+> **Featured: [ai-accelerator-firmware-library](https://github.com/gerardrecinto/ai-accelerator-firmware-library)** ([site](https://gerardrecinto.github.io/ai-accelerator-firmware-library/))
+> A simulated AI accelerator SDK: C firmware on QEMU (25 of 25 hardware tests), a C++ host layer, four versioned components, Jenkins and GitHub Actions pipelines, and 11 hands-on modules with a broken exercise in each. Its CI output feeds the [`examples/firmware`](examples/firmware) boards here, so the numbers on those pages come from a real C/C++ firmware build.
+
 CI gates for an SDK or firmware bundle built from many modules that depend on each other. One manifest answers: what builds first, what to rebuild after a change, did a build fail, did coverage or static analysis get worse, did an ML model get slower, is a license off the allowlist, and does the SDK bundle point at the right tags. It writes a build page, keeps snapshots in SQLite, and serves them over a small JSON API. Python standard library only. Page and live example: https://gerardrecinto.github.io/build-board/
 
 New here? You describe your modules in one JSON file. `build-board` answers the daily questions: what builds first, what do I rebuild after touching this, and is the SDK bundle pointing at the right tags.
