@@ -149,12 +149,19 @@ curl 'localhost:8080/api/history?module=runtime'
 - More static analysis errors than `max_static_errors`, a perf regression past the limit, a license not on the allowlist (or none declared when an allowlist exists).
 - A dependency on an unknown module, a module that depends on itself, or a cycle, which is printed as `a -> b -> a`.
 
+## Jenkins, Windows and the firmware library
+
+- `Jenkinsfile` runs the tests, plans three SDKs in parallel, then gates the firmware SDK. `vars/buildBoard.groovy` is the step a module's Jenkinsfile calls: it writes the page first, then runs `check` so a failed gate fails the build with the page still archived. Both parse as Groovy; I have not run them on a Jenkins server.
+- `scripts/ci.bat MANIFEST [OUT]` is the same plan, report and check for Windows. CI runs it on windows-latest and expects a non-zero exit on the broken sample.
+- `vendor/ai-accelerator-firmware-library` is a git submodule of [ai-accelerator-firmware-library](https://github.com/gerardrecinto/ai-accelerator-firmware-library): the C and C++ firmware, QEMU runs, coverage lanes, the regression isolation tool and the Django build page that produce the data the firmware examples here read. Get it with `git submodule update --init`.
+- [docs/JD_MAP.md](docs/JD_MAP.md) maps each line of a CI and integration job description to a command you can run and says what is not covered.
+
 ## What it does not do
 
 - It does not run builds, fetch artifacts or talk to Jenkins, Gerrit or Perforce. It reads a manifest you write.
 - It reads line coverage only. It does not run Klocwork or Parasoft: it reads their exports. The Klocwork and Parasoft XML readers follow the documented report shapes and were tested on small sample files only, so check the severity mapping on a real export (Klocwork severity codes 1 and 2 count as errors, Parasoft severities 1 and 2). SARIF is the safest input.
 - `bench` times a whole process, including start-up. It is a harness for a regression gate, not a profiler, and it measures nothing about accelerators or models by itself.
-- `plan --since` needs the manifest inside a git repository. It does not read Gerrit changes or Perforce shelves.
+- `plan --since` needs the manifest inside a git repository. For Gerrit or Perforce, `plan --files` reads a list of changed paths (one per line, `-` for stdin, `--strip-prefix //depot/sdk/main/` for depot paths). It does not talk to a Gerrit or Perforce server, and I have tested it on sample path lists only.
 - The page is a static snapshot. Regenerate it after each build. The API has no auth and no writes.
 - The dependencies are the ones you list. It does not discover them from source.
 

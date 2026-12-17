@@ -29,3 +29,18 @@ jobs:
           build-board record examples/accel/accel.json --db out/b.db
           build-board report examples/accel/accel.json --out out2
           test -s out2/index.html
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -e ".[dev]"
+      - run: python -m pytest -q
+      - name: Batch entry point passes on a clean SDK and fails on a bad one
+        shell: cmd
+        run: |
+          scripts\ci.bat examples\modules_ok.json out || exit /b 1
+          scripts\ci.bat examples\modules.json out2 && exit /b 1 || echo expected failure, exit code was non-zero
