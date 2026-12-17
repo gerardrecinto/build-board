@@ -9,7 +9,7 @@
 <a class="skip" href="#main">Skip to content</a><div class="progress" aria-hidden="true"></div><div class="bgfx" aria-hidden="true"></div>
 <nav class="top"><div class="wrap"><a class="logo" href="#"><i></i>build-board</a><span class="sp"></span>
 <a class="l h" href="#graph">Graph</a><a class="l h" href="#gates">Gates</a><a class="l h" href="#live">Live boards</a>
-<a class="l" href="https://github.com/gerardrecinto/build-board">GitHub</a>
+<a class="l h" href="#firmware-library">Firmware library</a><a class="l" href="https://github.com/gerardrecinto/build-board">GitHub</a>
 <button class="ib" id="theme" aria-label="Toggle light and dark">&#9680;</button></div></nav>
 
 <main id="main">
@@ -68,9 +68,14 @@ build-board serve --db b.db</code></div>
 <a class="card live rv" href="firmware-regressed/"><h3>The same SDK after a bad patch</h3><p>A one-line register mask change, seen from the build page.</p><span class="go">Open the board &rarr;</span></a></div>
 </div></section>
 
+<section id="firmware-library"><div class="wrap">
+<h2 class="rv">Built beside a firmware SDK</h2>
+<p class="sub rv" style="max-width:48rem">The firmware boards read output from <a href="https://github.com/gerardrecinto/ai-accelerator-firmware-library">ai-accelerator-firmware-library</a>, which is vendored here as a submodule. It has C firmware booting on QEMU, a C++ host layer, gcov and llvm-cov coverage, sanitizers, regression isolation with git bisect, a Django build page, and a <a href="https://gerardrecinto.github.io/ai-accelerator-firmware-library/">live site</a>. <a href="https://github.com/gerardrecinto/build-board/blob/main/docs/JD_MAP.md">Job description map</a>: each requirement, a command, and what is not covered.</p>
+</div></section>
+
 <section><div class="wrap">
 <h2 class="rv">What it does not do</h2>
-<p class="sub rv" style="max-width:48rem">It reads a manifest you write. It does not run builds or talk to Jenkins, Gerrit or Perforce. It reads line coverage from Cobertura XML or lcov and static analysis from SARIF. It does not run Klocwork, Parasoft or model benchmarks, and the SARIF reader has only been tested on sample files. The JSON API uses the standard library server: put your own proxy and auth in front before sharing it. <a href="https://github.com/gerardrecinto/build-board#what-it-does-not-do">Full list</a>.</p>
+<p class="sub rv" style="max-width:48rem">It reads a manifest you write. It does not run builds or talk to Jenkins, Gerrit or Perforce servers; it reads a changed-path list from a Gerrit change or Perforce changelist. It reads line coverage from Cobertura XML or lcov and static analysis from SARIF. It does not run Klocwork, Parasoft or model benchmarks, and the SARIF reader has only been tested on sample files. The JSON API uses the standard library server: put your own proxy and auth in front before sharing it. <a href="https://github.com/gerardrecinto/build-board#what-it-does-not-do">Full list</a>.</p>
 </div></section>
 </main>
 <footer><div class="wrap">build-board, MIT. Page generated from the repo by <span class="mono">tools/gen_site.py</span>. <a href="https://github.com/gerardrecinto/build-board">Source</a></div></footer>

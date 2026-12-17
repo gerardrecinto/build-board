@@ -1,0 +1,3 @@
+[submodule "vendor/ai-accelerator-firmware-library"]
+	path = vendor/ai-accelerator-firmware-library
+	url = https://github.com/gerardrecinto/ai-accelerator-firmware-library

@@ -137,3 +137,41 @@ def test_plan_since_needs_paths_and_a_repo(tmp_path, capsys):
     (tmp_path / "m.json").write_text(json.dumps({"modules": {"a": {"deps": []}}}))
     assert main(["plan", str(tmp_path / "m.json"), "--since", "HEAD"]) == 2
     assert "path" in capsys.readouterr().err
+
+
+def _files_manifest(tmp_path):
+    m = {"modules": {"driver": {"path": "components/driver", "deps": []},
+                     "hal": {"path": "components/hal", "deps": ["driver"]},
+                     "tools": {"path": "tools", "deps": []}}}
+    (tmp_path / "m.json").write_text(json.dumps(m))
+    return str(tmp_path / "m.json")
+
+
+def test_plan_files_reads_a_changed_path_list(tmp_path, capsys):
+    mf = _files_manifest(tmp_path)
+    (tmp_path / "change.txt").write_text("components/driver/src/a.c\nREADME.md\n")
+    assert main(["plan", mf, "--files", str(tmp_path / "change.txt")]) == 0
+    cap = capsys.readouterr()
+    assert cap.out.split() == ["driver", "hal"]  # hal depends on driver
+    assert "1 changed file(s) belong to no module path" in cap.err
+
+
+def test_plan_files_strips_a_perforce_depot_prefix(tmp_path, capsys):
+    mf = _files_manifest(tmp_path)
+    (tmp_path / "cl.txt").write_text("//depot/sdk/main/tools/run.py\n")
+    assert main(["plan", mf, "--files", str(tmp_path / "cl.txt"), "--strip-prefix", "//depot/sdk/main/"]) == 0
+    assert capsys.readouterr().out.split() == ["tools"]
+
+
+def test_plan_files_reads_stdin(tmp_path, capsys, monkeypatch):
+    import io
+    mf = _files_manifest(tmp_path)
+    monkeypatch.setattr(sys, "stdin", io.StringIO("components/hal/x.c\n"))
+    assert main(["plan", mf, "--files", "-"]) == 0
+    assert capsys.readouterr().out.split() == ["hal"]
+
+
+def test_plan_files_needs_module_paths(tmp_path, capsys):
+    (tmp_path / "m.json").write_text(json.dumps({"modules": {"a": {"deps": []}}}))
+    (tmp_path / "c.txt").write_text("a.c\n")
+    assert main(["plan", str(tmp_path / "m.json"), "--files", str(tmp_path / "c.txt")]) == 2
