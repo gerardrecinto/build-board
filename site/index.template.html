@@ -13,6 +13,13 @@
 <button class="ib" id="theme" aria-label="Toggle light and dark">&#9680;</button></div></nav>
 
 <main id="main">
+<section id="firmware-library" class="wrap" style="padding-top:28px"><div class="card" style="padding:22px 26px;display:grid;gap:10px">
+<span class="eyebrow" style="justify-self:start"><b></b>Featured, built beside build-board</span>
+<h2 style="margin:0">ai-accelerator-firmware-library</h2>
+<p class="sub" style="margin:0;max-width:52rem">A simulated AI accelerator SDK you can build, break and debug: C firmware booting on a Cortex-M3 under QEMU (25 hardware tests), a C++ host layer, gcov and llvm-cov coverage, sanitizers, regression isolation with git bisect, Jenkins and GitHub Actions pipelines, a Django build page, and 11 hands-on modules. The firmware boards below read its real output, and it is vendored here as a submodule.</p>
+<div class="row"><a class="btn p" href="https://gerardrecinto.github.io/ai-accelerator-firmware-library/">Open the live site and demo</a><a class="btn" href="https://github.com/gerardrecinto/ai-accelerator-firmware-library">Source</a><a class="btn" href="https://github.com/gerardrecinto/build-board/blob/main/docs/JD_MAP.md">Job description map</a></div>
+</div></section>
+
 <header class="wrap hero"><div class="hg"><div>
 <span class="eyebrow"><b></b>Python 3.10+, standard library only</span>
 <h1>Know what to build first, and <em>what a change breaks.</em></h1>
@@ -66,11 +73,6 @@ build-board serve --db b.db</code></div>
 <a class="card live rv" href="accel/"><h3>AI accelerator SDK board</h3><p>Static analysis, ML model performance and license gates on a firmware SDK.</p><span class="go">Open the board &rarr;</span></a>
 <a class="card live rv" href="firmware/"><h3>C/C++ firmware SDK board</h3><p>Real gcov, cppcheck, unit test and size data from a firmware SDK with four components.</p><span class="go">Open the board &rarr;</span></a>
 <a class="card live rv" href="firmware-regressed/"><h3>The same SDK after a bad patch</h3><p>A one-line register mask change, seen from the build page.</p><span class="go">Open the board &rarr;</span></a></div>
-</div></section>
-
-<section id="firmware-library"><div class="wrap">
-<h2 class="rv">Built beside a firmware SDK</h2>
-<p class="sub rv" style="max-width:48rem">The firmware boards read output from <a href="https://github.com/gerardrecinto/ai-accelerator-firmware-library">ai-accelerator-firmware-library</a>, which is vendored here as a submodule. It has C firmware booting on QEMU, a C++ host layer, gcov and llvm-cov coverage, sanitizers, regression isolation with git bisect, a Django build page, and a <a href="https://gerardrecinto.github.io/ai-accelerator-firmware-library/">live site</a>. <a href="https://github.com/gerardrecinto/build-board/blob/main/docs/JD_MAP.md">Job description map</a>: each requirement, a command, and what is not covered.</p>
 </div></section>
 
 <section><div class="wrap">
