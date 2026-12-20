@@ -155,7 +155,7 @@ curl 'localhost:8080/api/history?module=runtime'
 - `Jenkinsfile` runs the tests, plans three SDKs in parallel, then gates the firmware SDK. `vars/buildBoard.groovy` is the step a module's Jenkinsfile calls: it writes the page first, then runs `check` so a failed gate fails the build with the page still archived. Both parse as Groovy; I have not run them on a Jenkins server.
 - `scripts/ci.bat MANIFEST [OUT]` is the same plan, report and check for Windows. CI runs it on windows-latest and expects a non-zero exit on the broken sample.
 - `vendor/ai-accelerator-firmware-library` is a git submodule of [ai-accelerator-firmware-library](https://github.com/gerardrecinto/ai-accelerator-firmware-library): the C and C++ firmware, QEMU runs, coverage lanes, the regression isolation tool and the Django build page that produce the data the firmware examples here read. Get it with `git submodule update --init`.
-- [docs/JD_MAP.md](docs/JD_MAP.md) maps each line of a CI and integration job description to a command you can run and says what is not covered.
+- [docs/SKILL_TREE.md](docs/SKILL_TREE.md) maps each skill in the CI and integration stack to a command you can run and says what is not covered.
 
 ## What it does not do
 

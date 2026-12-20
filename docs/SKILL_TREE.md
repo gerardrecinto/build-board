@@ -1,8 +1,8 @@
-# Job description map
+# Skill tree
 
-This maps the Qualcomm Cloud AI integration and CI role to what is in this repo and in the [ai-accelerator-firmware-library](https://github.com/gerardrecinto/ai-accelerator-firmware-library) it sits beside (vendored under `vendor/`). Each row has a command you can run. The last column says what is not covered.
+This maps each skill in the CI and integration stack to what is in this repo and in the [ai-accelerator-firmware-library](https://github.com/gerardrecinto/ai-accelerator-firmware-library) it sits beside (vendored under `vendor/`). Each row has a command you can run. The last column says what is not covered.
 
-| JD line | Where | Run it | Not covered |
+| Skill | Where | Run it | Not covered |
 |---|---|---|---|
 | Jenkins pipelines for module builds, bundling meta builds and SDK | `Jenkinsfile`, `vars/buildBoard.groovy` here. `vendor/.../Jenkinsfile` (patch validation) and `Jenkinsfile.daily` (pin SHAs, gate, build, publish, last known-good) | `docker run --rm -v "$PWD":/w -w /w groovy:4 groovy -e 'new GroovyShell().parse(new File("Jenkinsfile"))'` | Parsed, not run on a Jenkins server |
 | Test on hardware | the same tests run on the host and bare-metal on QEMU (Cortex-M3) | `cd vendor/ai-accelerator-firmware-library && docker build -t aiafl:dev . && docker run --rm -v "$PWD":/work aiafl:dev tools/lanes.sh qemu` | QEMU is a model. No physical device |
