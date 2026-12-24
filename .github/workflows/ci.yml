@@ -29,6 +29,22 @@ jobs:
           build-board record examples/accel/accel.json --db out/b.db
           build-board report examples/accel/accel.json --out out2
           test -s out2/index.html
+      - name: Patch train over ten repos, signed, verified and rolled back
+        shell: bash
+        run: |
+          python examples/train/make_demo.py demo
+          ssh-keygen -q -t ed25519 -N "" -f key
+          echo "ci@example.com $(cat key.pub)" > signers
+          rc=0; build-board train run demo/train.json --state demo/state --sign-key key --db demo/t.db --out demo/page || rc=$?
+          test "$rc" = 1
+          grep -q "With P09" demo/page/index.html
+          build-board train verify --state demo/state --allowed-signers signers
+          build-board train rollback --state demo/state --allowed-signers signers
+          build-board train status --state demo/state
+      - name: Patch train with clang
+        run: |
+          rc=0; CC=clang build-board train run demo/train.json --state demo/state-clang || rc=$?
+          test "$rc" = 1
   windows:
     runs-on: windows-latest
     timeout-minutes: 10
@@ -44,3 +60,15 @@ jobs:
         run: |
           scripts\ci.bat examples\modules_ok.json out || exit /b 1
           scripts\ci.bat examples\modules.json out2 && exit /b 1 || echo expected failure, exit code was non-zero
+      - name: Patch train over ten repos, signed, verified and rolled back
+        shell: bash
+        run: |
+          python examples/train/make_demo.py demo
+          ssh-keygen -q -t ed25519 -N "" -f key
+          echo "ci@example.com $(cat key.pub)" > signers
+          rc=0; build-board train run demo/train.json --state demo/state --sign-key key --db demo/t.db --out demo/page || rc=$?
+          test "$rc" = 1
+          grep -q "With P09" demo/page/index.html
+          build-board train verify --state demo/state --allowed-signers signers
+          build-board train rollback --state demo/state --allowed-signers signers
+          build-board train status --state demo/state

@@ -61,6 +61,17 @@ sdk_tools: passed, but its dependency profiler is failed
 
 The failing example exits 1 by design. The quick start checks `modules_ok.json` and exits 0. Open `site-out/index.html` for the page. The modules in `examples/` are made-up sample data.
 
+## Many repos, many patches
+
+`build-board train` takes patches across many git repos, tests each one alone and all of them together, finds the ones that break (also the pairs that only break together), and publishes the rest as a pinned, signed release you can roll back.
+
+```
+python examples/train/make_demo.py demo
+build-board train run demo/train.json --state demo/state --out demo/page
+```
+
+The demo is ten small C repos and twenty patches, six of them bad on purpose. It needs gcc or clang. See [docs/PATCH_TRAIN.md](docs/PATCH_TRAIN.md) for the output, the design choices and a Jenkins you can start with one command.
+
 ## The manifest
 
 ```json
@@ -159,7 +170,7 @@ curl 'localhost:8080/api/history?module=runtime'
 
 ## What it does not do
 
-- It does not run builds, fetch artifacts or talk to Jenkins, Gerrit or Perforce. It reads a manifest you write.
+- Apart from `train`, it does not run builds. It does not fetch artifacts or talk to Jenkins, Gerrit or Perforce. It reads a manifest you write.
 - It reads line coverage only. It does not run Klocwork or Parasoft: it reads their exports. The Klocwork and Parasoft XML readers follow the documented report shapes and were tested on small sample files only, so check the severity mapping on a real export (Klocwork severity codes 1 and 2 count as errors, Parasoft severities 1 and 2). SARIF is the safest input.
 - `bench` times a whole process, including start-up. It is a harness for a regression gate, not a profiler, and it measures nothing about accelerators or models by itself.
 - `plan --since` needs the manifest inside a git repository. For Gerrit or Perforce, `plan --files` reads a list of changed paths (one per line, `-` for stdin, `--strip-prefix //depot/sdk/main/` for depot paths). It does not talk to a Gerrit or Perforce server, and I have tested it on sample path lists only.

@@ -1,0 +1,39 @@
+// Patch train on Jenkins. State (known-good, releases, build cache) lives outside the workspace,
+// so it survives between builds. One train at a time, because they share that state.
+pipeline {
+  agent any
+  options {
+    disableConcurrentBuilds()
+    timeout(time: 30, unit: 'MINUTES')
+    timestamps()
+  }
+  environment {
+    STATE = "${JENKINS_HOME}/patch-train"
+    BB = "${WORKSPACE}/venv/bin/build-board"
+  }
+  stages {
+    stage('Set up') {
+      steps {
+        sh '''
+          rm -rf venv demo page && python3 -m venv venv
+          cp -r /opt/build-board src && venv/bin/pip install -q ./src && rm -rf src
+          venv/bin/python /opt/build-board/examples/train/make_demo.py demo
+        '''
+      }
+    }
+    stage('Run the train') {
+      steps {
+        script {
+          // 0: every patch shipped. 1: some were held or rejected. 2: the train itself broke.
+          int rc = sh(returnStatus: true, script: '$BB train run demo/train.json --state "$STATE" --db "$STATE/trains.db" --out page')
+          if (rc == 1) { unstable('Some patches did not ship, see page/index.html') }
+          if (rc > 1) { error("build-board exited ${rc}") }
+        }
+      }
+    }
+    stage('Verify the release') {
+      steps { sh '$BB train verify --state "$STATE" && $BB train status --state "$STATE"' }
+    }
+  }
+  post { always { archiveArtifacts artifacts: 'page/**', allowEmptyArchive: true } }
+}

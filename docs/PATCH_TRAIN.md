@@ -1,0 +1,153 @@
+# Patch train
+
+Ten repos, twenty patches, one SDK, and some of the patches are bad. `build-board train` finds the bad ones, ships the rest, and keeps a last known-good release to go back to.
+
+## Try it
+
+You need Git 2.38 or newer, Python 3.10 or newer, and gcc or clang.
+
+```
+python examples/train/make_demo.py demo
+build-board train run demo/train.json --state demo/state --db demo/trains.db --out demo/page
+```
+
+The first line makes ten small C repos and twenty patch branches. Six patches are bad on purpose:
+
+```
+published 0001-883d7ea7 as the first known-good
+known-good is 0001-883d7ea7
+alone: 16 of 20 patches pass
+together: P06, P18 cannot ship together, holding P18
+together: P09, P15 cannot ship together, holding P15
+
+P01  common     shipped
+P02  regs       shipped
+P03  hal        shipped
+P04  hal        rejected  src/hal.c:7:12: error: ‘reset_reason’ undeclared (first use in this function)
+P05  fw_ctrl    shipped
+P06  driver     shipped
+P07  ring       rejected  FAIL tests/test_ring.c:10 ring_put(&r, 99) == -1
+P08  runtime    shipped
+P09  ring       shipped
+P10  tools      shipped
+P11  regs       rejected  breaks hal: src/hal.c:5:5: error: too few arguments to function ‘reg_write’
+P12  common     shipped
+P13  runtime    rejected  coverage 53.3% is below 80%
+P14  fw_ctrl    shipped
+P15  dma        held      with P09: dma: FAIL tests/test_dma.c:10 dma_push(&r, d, DMA_BURST) == (int)DMA_BURST
+P16  fw_comm    shipped
+P17  driver     shipped
+P18  driver     held      with P06: does not merge
+P19  ring       shipped
+P20  hal        shipped
+
+14 of 20 patches shipped in 0002-a218b4a1
+232 builds in 11.8s. Building every candidate in full would take 1150
+the release is not signed, pass --sign-key to sign it
+recorded train 1 in demo/trains.db
+wrote demo/page/index.html
+```
+
+The run exits 1, because not every patch shipped. `demo/page/index.html` has the same result as a page.
+
+No compiler, or the starting point does not build? Run it in Docker:
+
+```
+docker run --rm -v "$PWD":/w -w /w python:3.12-bookworm sh -c "pip install -q . && python examples/train/make_demo.py /tmp/demo && build-board train run /tmp/demo/train.json --state /tmp/demo/state"
+```
+
+## How it works
+
+```mermaid
+flowchart TD
+  k[known-good pins] --> a[each patch alone, plus every repo that depends on it]
+  a -- fails --> r[rejected]
+  a -- passes --> t[all passing patches together]
+  t -- fails --> d[delta debugging: smallest set that fails] --> h[hold the newest patch in it] --> t
+  t -- passes --> p[pins, archive, checksums, signature] --> n[known-good moves]
+```
+
+The demo repos and what depends on what:
+
+```mermaid
+flowchart LR
+  common --> regs --> hal --> dma
+  common --> ring --> dma --> fw_comm --> driver
+  common --> fw_comm
+  hal --> fw_ctrl --> driver --> runtime --> tools
+```
+
+| Patch | What is wrong | How it is caught |
+|---|---|---|
+| P04 | does not compile | its own build |
+| P07 | off by one in the ring buffer | its own test |
+| P11 | changes a function other repos call | `hal` stops building, `regs` is fine |
+| P13 | new code without tests | the coverage gate |
+| P15 | 14 byte bursts, while P09 shrinks the ring to 12 | only when both are in |
+| P18 | edits the same line as P06 | the merge |
+
+## Why it is built this way
+
+| Choice | Instead of | Why | What it costs | When I would switch |
+|---|---|---|---|---|
+| Test each patch alone first | only testing the full set | the author gets an answer about their own patch | one extra round of builds | builds take hours and most patches are good |
+| Delta debugging | bisect | bisect assumes one bad patch. Here two good ones can break together | more candidates to build | patches land one at a time in a line |
+| Hold the newest patch of a failing set | asking a person | the train keeps moving | the older patch may be the one at fault, so read the reason | the set touches something safety critical |
+| Job key from its inputs | time stamps or "changed since" | a cached result can't be stale, and unaffected repos never rebuild | anything a build reads outside its inputs is missed | builds download things at build time |
+| A failed job gets one more try, and is listed as flaky | hiding retries, or none | one flaky test should not hold a good patch | a rare real failure can pass. Use `--retries 0` to forbid it | |
+
+## Releases
+
+`STATE/releases/<version>/` holds `sdk.lock.json` (one commit per repo, the patches, the compiler), one archive with headers and libraries, `SHA256SUMS`, and `SHA256SUMS.sig` if you sign.
+
+```
+ssh-keygen -t ed25519 -N "" -f release_key
+echo "release@example.com $(cat release_key.pub)" > allowed_signers
+build-board train run demo/train.json --state demo/state2 --sign-key release_key
+build-board train verify --state demo/state2 --allowed-signers allowed_signers
+build-board train rollback --state demo/state2 --allowed-signers allowed_signers
+build-board train status --state demo/state2
+```
+
+Rollback checks the old release before it moves known-good, and refuses if a file changed. `release_key` has no passphrase because this is a demo. Keep a real one in your CI's secret store.
+
+The commits for the merged patches are stored in your repos under `refs/build-board/`. No branch is changed.
+
+## Your own repos
+
+```json
+{
+  "sdk": "my-sdk",
+  "min_coverage": 80,
+  "max_static_errors": 0,
+  "build": ["{python}", "build.py"],
+  "repos": {
+    "hal": {"path": "repos/hal", "deps": []},
+    "runtime": {"path": "repos/runtime", "deps": ["hal"], "build": ["make", "sdk"]}
+  },
+  "patches": [{"id": "1234", "repo": "hal", "ref": "review/1234"}]
+}
+```
+
+The build command runs in a clean export of the repo. It gets `BB_REPO`, `BB_OUT` (put results here), `BB_DEPS` (JSON, dependency name to its output directory, in link order) and `CC`. A non-zero exit fails the job. If it writes `BB_OUT/reports/coverage.info` (or Cobertura `coverage.xml`) or `BB_OUT/reports/static.sarif`, the gates read them.
+
+## Jenkins
+
+```
+docker build -t bb-jenkins -f examples/train/jenkins/Dockerfile .
+docker run --rm -p 127.0.0.1:8080:8080 bb-jenkins
+```
+
+Open <http://localhost:8080/job/patch-train/>. The job starts by itself and ends unstable (yellow), since six patches do not ship. This container has no login, so keep it on localhost.
+
+## History
+
+`--db` saves each train to SQLite. `build-board serve --db demo/trains.db` then answers `/api/trains` and `/api/trains/latest`.
+
+## Limits
+
+- The C code is a toy model written for the demo. Nothing here ran on a real device.
+- Everything runs on one machine. The lock on the state directory is a local file, so don't share it over a network.
+- Patches run their own build scripts with your user's rights. Use a container for patches you don't trust.
+- A smallest failing set is one where every patch is needed for the failure. There can be more than one, and the train finds them one after another.
+- Static analysis is read from a report. The demo does not produce one.

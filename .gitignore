@@ -4,3 +4,8 @@
 __pycache__/
 _site/
 build/
+
+# patch train demo
+/demo/
+/release_key*
+/allowed_signers
