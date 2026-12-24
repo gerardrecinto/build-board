@@ -6,7 +6,7 @@ import sys
 
 import subprocess
 
-from . import __version__, bench, graph, manifest, report, store
+from . import __version__, bench, graph, manifest, report, store, train, train_page
 
 
 def _deps(data: dict) -> dict[str, list[str]]:
@@ -67,6 +67,52 @@ def _changed_files(data: dict, path: str, strip: str) -> list[str]:
     return _owners(data, ".", files)
 
 
+def _train(args: argparse.Namespace) -> int:
+    if args.train_cmd == "run":
+        r = train.run(train.load(args.manifest), args.state, args.jobs, args.retries, args.sign_key, say=lambda m: print(m, flush=True))
+        print()
+        for o in r.outcomes:
+            why = f"with {', '.join(o.conflicts_with)}: " if o.conflicts_with else ""
+            print(f"{o.patch.id}  {o.patch.repo:<10} {o.status:<9} {why}{o.detail}".rstrip())
+        print()
+        shipped = sum(o.status == "shipped" for o in r.outcomes)
+        print(f"{shipped} of {len(r.outcomes)} patches shipped in {r.version}" if r.version else f"nothing new to publish, known-good stays {r.baseline}")
+        print(f"{r.jobs_run} builds in {r.seconds:.1f}s. Building every candidate in full would take {r.jobs_asked}")
+        if r.flaky:
+            print(f"flaky, passed on a retry: {', '.join(r.flaky)}")
+        if r.version and not args.sign_key:
+            print("the release is not signed, pass --sign-key to sign it")
+        if args.db:
+            print(f"recorded train {store.record_train(store.connect(args.db), r)} in {args.db}")
+        if args.out:
+            os.makedirs(args.out, exist_ok=True)
+            path = os.path.join(args.out, "index.html")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write(train_page.render(r))
+            print(f"wrote {path}")
+        return 0 if shipped == len(r.outcomes) else 1
+    good = train.known_good(args.state)
+    if good is None:
+        print(f"error: no releases in {args.state}. Start with: build-board train run TRAIN_JSON --state {args.state}", file=sys.stderr)
+        return 2
+    if args.train_cmd == "status":
+        for v in train.versions(args.state):
+            lock = train.read_lock(args.state, v)
+            print(f"{'*' if v == good['version'] else ' '} {v}  {len(lock['patches'])} patches on {lock['baseline'] or 'the starting point'}")
+        return 0
+    if args.train_cmd == "verify":
+        version = args.version or good["version"]
+        problems = train.verify(args.state, version, args.allowed_signers)
+        for x in problems:
+            print(f"{version}: {x}")
+        if not problems:
+            print(f"{version}: checksums match" + (", signature is good" if args.allowed_signers else ", signature not checked"))
+        return 1 if problems else 0
+    old, new = train.rollback(args.state, args.to, args.allowed_signers)
+    print(f"known-good moved from {old} to {new}")
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="build-board", description="Build order, coverage gates and a build page for multi-module SDK builds.")
     p.add_argument("--version", action="version", version=__version__)
@@ -106,8 +152,29 @@ def main(argv: list[str] | None = None) -> int:
     bn.add_argument("--batch", type=int, default=1, help="items processed per run, for throughput")
     bn.add_argument("command", nargs=argparse.REMAINDER, help="-- the command to time")
 
+    tr = sub.add_parser("train", help="test many patches across many git repos, ship the ones that work together")
+    ts = tr.add_subparsers(dest="train_cmd", required=True)
+    ru = ts.add_parser("run", help="validate every patch, isolate the bad ones, publish the rest")
+    ru.add_argument("manifest", metavar="TRAIN_JSON")
+    ru.add_argument("--jobs", type=int, default=os.cpu_count() or 4, help="parallel builds")
+    ru.add_argument("--retries", type=int, default=1, help="extra tries for a failed job. One that then passes is reported as flaky")
+    ru.add_argument("--sign-key", metavar="FILE", help="SSH private key that signs the release")
+    ru.add_argument("--db", metavar="FILE", help="save the result to this SQLite file")
+    ru.add_argument("--out", metavar="DIR", help="write an HTML page here")
+    st = ts.add_parser("status", help="list releases and show which one is known-good")
+    ve = ts.add_parser("verify", help="check a release's checksums, and its signature if you pass --allowed-signers")
+    ve.add_argument("version", nargs="?", help="default: known-good")
+    rb = ts.add_parser("rollback", help="move known-good back to an earlier release")
+    rb.add_argument("--to", metavar="VERSION", help="default: the release before the current one")
+    for x in (ru, st, ve, rb):
+        x.add_argument("--state", required=True, metavar="DIR", help="where releases, known-good and the build cache live")
+    for x in (ve, rb):
+        x.add_argument("--allowed-signers", metavar="FILE", help="ssh allowed_signers file. The release must be signed by one of them")
+
     args = p.parse_args(argv)
     try:
+        if args.cmd == "train":
+            return _train(args)
         if args.cmd == "bench":
             command = [c for c in args.command if c != "--"]
             if not command:

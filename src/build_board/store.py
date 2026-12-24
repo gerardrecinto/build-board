@@ -8,6 +8,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
 from .manifest import Board
+from .train import Report
 
 SCHEMA = """
 create table if not exists snapshots (
@@ -32,6 +33,27 @@ create table if not exists problems (
   snapshot_id integer not null references snapshots(id),
   message text not null
 );
+create table if not exists trains (
+  id integer primary key autoincrement,
+  taken_at text not null default (strftime('%Y-%m-%dT%H:%M:%SZ','now')),
+  baseline text not null,
+  version text not null,
+  jobs_run integer not null,
+  jobs_asked integer not null,
+  seconds real not null
+);
+create table if not exists train_patches (
+  train_id integer not null references trains(id),
+  position integer not null,
+  patch text not null,
+  repo text not null,
+  status text not null,
+  stage text not null,
+  detail text not null,
+  conflicts_with text not null,
+  primary key (train_id, position)
+);
+create index if not exists train_patches_repo on train_patches(repo, train_id);
 """
 
 
@@ -70,6 +92,37 @@ def history(db: sqlite3.Connection, module: str, limit: int = 50) -> list[dict]:
     return [dict(r) for r in db.execute(q, (module, limit))]
 
 
+def record_train(db: sqlite3.Connection, r: Report) -> int:
+    with db:
+        tid = db.execute(
+            "insert into trains(baseline, version, jobs_run, jobs_asked, seconds) values (?,?,?,?,?)",
+            (r.baseline, r.version, r.jobs_run, r.jobs_asked, round(r.seconds, 2)),
+        ).lastrowid
+        db.executemany(
+            "insert into train_patches values (?,?,?,?,?,?,?,?)",
+            [(tid, i, o.patch.id, o.patch.repo, o.status, o.stage, o.detail, json.dumps(o.conflicts_with)) for i, o in enumerate(r.outcomes)],
+        )
+    return tid
+
+
+def trains(db: sqlite3.Connection, limit: int = 50) -> list[dict]:
+    q = (
+        "select t.*, coalesce(sum(p.status = 'shipped'), 0) as shipped, coalesce(sum(p.status = 'held'), 0) as held, "
+        "coalesce(sum(p.status = 'rejected'), 0) as rejected "
+        "from trains t left join train_patches p on p.train_id = t.id group by t.id order by t.id desc limit ?"
+    )
+    return [dict(r) for r in db.execute(q, (limit,))]
+
+
+def latest_train(db: sqlite3.Connection) -> dict | None:
+    got = trains(db, 1)
+    if not got:
+        return None
+    q = "select patch, repo, status, stage, detail, conflicts_with from train_patches where train_id=? order by position"
+    rows = [{**dict(r), "conflicts_with": json.loads(r["conflicts_with"])} for r in db.execute(q, (got[0]["id"],))]
+    return {**got[0], "patches": rows}
+
+
 def make_handler(db_path: str):
     class H(BaseHTTPRequestHandler):
         def _send(self, code: int, body: object) -> None:
@@ -92,9 +145,14 @@ def make_handler(db_path: str):
                     if not mod:
                         return self._send(400, {"error": "pass ?module=NAME"})
                     return self._send(200, history(db, mod))
+                if u.path == "/api/trains":
+                    return self._send(200, trains(db))
+                if u.path == "/api/trains/latest":
+                    got = latest_train(db)
+                    return self._send(200 if got else 404, got or {"error": "no trains recorded yet"})
                 if u.path == "/api/health":
                     return self._send(200, {"ok": True})
-                self._send(404, {"error": "try /api/latest, /api/history?module=NAME or /api/health"})
+                self._send(404, {"error": "try /api/latest, /api/history?module=NAME, /api/trains, /api/trains/latest or /api/health"})
             finally:
                 db.close()
 
