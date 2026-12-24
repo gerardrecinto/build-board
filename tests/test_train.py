@@ -30,8 +30,8 @@ for bad in Path("bans.txt").read_text().splitlines():
     if bad and set(bad.split()) <= words:
         sys.exit("FAIL " + bad)
 if "count" in os.environ.get("BB_TEST", ""):
-    with open(os.environ["BB_COUNT"], "a") as f:
-        f.write(os.environ["BB_REPO"] + "\\n")
+    # one file per job, parallel appends to a shared file lose lines on Windows
+    Path(os.environ["BB_COUNT"], f"{os.environ['BB_REPO']}.{os.getpid()}").touch()
 once = os.environ.get("BB_FLAKY")
 if once and not os.path.exists(once):
     open(once, "w").close()
@@ -120,10 +120,11 @@ def test_two_unrelated_bad_pairs(tmp_path):
 def test_only_affected_repos_build(tmp_path, monkeypatch):
     m, state = make(tmp_path, {"lib": ([], []), "app": (["lib"], []), "other": ([], [])}, [("A", "app", "x")])
     count = tmp_path / "count"
+    count.mkdir()
     monkeypatch.setenv("BB_TEST", "count")
     monkeypatch.setenv("BB_COUNT", str(count))
     train.run(train.load(m), state)
-    assert sorted(count.read_text().split()) == ["app", "app", "lib", "other"]
+    assert sorted(p.name.split(".")[0] for p in count.iterdir()) == ["app", "app", "lib", "other"]
 
 
 def test_the_same_patches_give_the_same_pins(tmp_path):
