@@ -1,9 +1,9 @@
 """Patch train: take many patches across many git repos, keep the ones that work together, publish the result.
 
-1. Each patch is built and tested alone on the known-good pins, with every repo that depends on it.
+1. Each patch is built and tested alone on the golden pins, with every repo that depends on it.
 2. The patches that pass are built together. If that fails, a delta-debugging search finds a smallest set
    that cannot ship together, the newest patch in that set is held back, and the rest is tried again.
-3. What passes is published as a pinned release, and known-good moves to it.
+3. What passes is published as a pinned release, and golden moves to it.
 
 A job is identified by its inputs (source tree, build command, compiler, dependency jobs), so nothing is
 built twice and a change rebuilds only the repos it can affect.
@@ -56,6 +56,7 @@ class Config:
     max_static_errors: int
     timeout_s: float
     devices: fleet.Config | None = None
+    refs: dict[str, str] = field(default_factory=dict)  # patch id: the ref new_patches found it on
 
 
 @dataclass
@@ -107,6 +108,43 @@ def only(cfg: Config, ids: list[str]) -> Config:
     if unknown:
         raise TrainError(f"no patch {', '.join(unknown)} in the train file")
     return replace(cfg, patches=[by_id[i] for i in dict.fromkeys(ids)])
+
+
+def _seen(state: str) -> dict[str, str]:
+    try:
+        with open(_state_path(state, "seen.json"), encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return {}
+
+
+def new_patches(cfg: Config, state: str, pattern: str) -> Config:
+    """The same train with every ref like pr/* or refs/pull/*/head that has a commit no train has judged yet, oldest commit first."""
+    if pattern.count("*") != 1:
+        raise TrainError(f"--new needs one * in it, like pr/* or refs/pull/*/head, not {pattern}")
+    full = pattern if pattern.startswith("refs/") else f"refs/heads/{pattern}"
+    before, after = full.split("*")
+    seen, found = _seen(state), []
+    for repo, path in cfg.paths.items():
+        if not os.path.isdir(path):
+            raise TrainError(f"{repo}: {path} does not exist")
+        if "origin" in _git(path, "remote").stdout.decode().split():
+            _git(path, "fetch", "-q", "origin", f"+{full}:{full}")
+        for line in _git(path, "for-each-ref", "--format=%(committerdate:unix) %(objectname) %(refname)").stdout.decode().splitlines():
+            when, sha, ref = line.split(" ", 2)
+            if ref.startswith(before) and ref.endswith(after) and len(ref) > len(before) + len(after) and seen.get(f"{repo} {ref}") != sha:
+                found.append((int(when or 0), f"{repo}#{ref[len(before):len(ref) - len(after)]}", repo, ref, sha))
+    # Pinned to the commit, so a push during the train is picked up by the next one.
+    return replace(cfg, patches=[Patch(pid, repo, sha) for _, pid, repo, _, sha in sorted(found)], refs={pid: ref for _, pid, _, ref, _ in found})
+
+
+def mark_seen(cfg: Config, state: str) -> None:
+    """Call after the train, so one that was killed tests the same patches again."""
+    seen = _seen(state) | {f"{p.repo} {cfg.refs[p.id]}": p.ref for p in cfg.patches}
+    path = _state_path(state, "seen.json")
+    with open(path + ".tmp", "w", encoding="utf-8") as f:
+        json.dump(seen, f, indent=2, sort_keys=True)
+    os.replace(path + ".tmp", path)
 
 
 def load(path: str) -> Config:
@@ -471,7 +509,7 @@ def _release_branch(state: str) -> dict | None:
 
 
 def _sync_release_branch(state: str) -> None:
-    """Point the release branch of every repo at known-good. Also after a rollback, and after a crash halfway."""
+    """Point the release branch of every repo at golden. Also after a rollback, and after a crash halfway."""
     rb, good = _release_branch(state), known_good(state)
     if rb and good:
         for r, path in rb["paths"].items():
@@ -602,7 +640,7 @@ def verify(state: str, version: str, allowed_signers: str | None) -> list[str]:
 
 
 def rollback(state: str, to: str | None, allowed_signers: str | None) -> tuple[str, str]:
-    """Move known-good back to an earlier release that still verifies. Returns (from, to)."""
+    """Move golden back to an earlier release that still verifies. Returns (from, to)."""
     with locked(state):
         now = known_good(state)
         if now is None:
@@ -643,17 +681,17 @@ def run(cfg: Config, state: str, jobs: int = 4, retries: int = 1, sign_key: str 
                 cards.start(*b.sdk(pins))
             baseline = publish(cfg, state, b, pins, "", [], sign_key, cards and cards.healthy())
             _point(state, baseline)
-            say(f"published {baseline} as the first known-good")
+            say(f"published {baseline} as the first golden")
         else:
             baseline, pins = good["version"], good["pins"]
             if set(pins) != set(cfg.deps):
-                raise TrainError("the repos in the train file differ from the known-good release. Use a new --state")
+                raise TrainError("the repos in the train file differ from the golden release. Use a new --state")
             v = b.evaluate([pins])[0]
             if not v.ok:
-                raise TrainError(f"known-good {baseline} no longer builds here: {v.repo} {v.stage}: {v.detail}")
+                raise TrainError(f"golden {baseline} no longer builds here: {v.repo} {v.stage}: {v.detail}")
             if cards:
                 cards.start(*b.sdk(pins))
-        say(f"known-good is {baseline}")
+        say(f"golden is {baseline}")
 
         commits = {p.id: tree.resolve(p.repo, p.ref) for p in cfg.patches}
 
@@ -687,13 +725,14 @@ def run(cfg: Config, state: str, jobs: int = 4, retries: int = 1, sign_key: str 
         alive: list[Patch] = []
 
         def first_look():
-            """Each patch on known-good, or with in_order on known-good plus every patch accepted before it."""
+            """Each patch on golden, or with in_order on golden plus every patch accepted before it."""
             if not in_order:
                 yield from zip(cfg.patches, judge([[p] for p in cfg.patches], alone=True))
                 return
             for p in cfg.patches:
                 v = judge([[*alive, p]], alone=True)[0]
-                say(f"staging + {p.id}: {'accepted' if v.ok else 'rejected, staging stays as it was'}")
+                base = f"G + {len(alive)}" if alive else "G"
+                say(f"{base} + {p.id}: {'test passed, moved to staging' if v.ok else 'test failed, check-in rejected'}")
                 yield p, v
 
         for p, v in first_look():
@@ -724,6 +763,7 @@ def run(cfg: Config, state: str, jobs: int = 4, retries: int = 1, sign_key: str 
         if final is not None and final != pins:
             version = publish(cfg, state, b, final, baseline, [p.id for p in alive if p.id not in old], sign_key, cards and cards.healthy())
             _point(state, version)
+            say(f"staging merged all together: test passed, {version} is the new golden" + (f" and is on the {branch['name']} branch" if (branch := _release_branch(state)) else ""))
         for p in alive:
             found[p.id] = Outcome(p, "shipped", detail=f"already in {baseline}" if p.id in old else "")
         return Report(baseline, version, [found[p.id] for p in cfg.patches], b.run_count, b.asked, time.monotonic() - start, sorted({*b.flaky, *(cards.flaky if cards else [])}),

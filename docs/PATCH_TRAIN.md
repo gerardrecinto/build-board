@@ -1,6 +1,6 @@
 # Patch train
 
-Ten repos, twenty patches, one SDK, and some of the patches are bad. `build-board train` finds the bad ones, ships the rest, and keeps a last known-good release to go back to.
+Ten repos, twenty patches, one SDK, and some of the patches are bad. `build-board train` finds the bad ones, ships the rest, and keeps a last golden release to go back to.
 
 ## Try it
 
@@ -14,8 +14,8 @@ build-board train run demo/train.json --state demo/state --db demo/trains.db --o
 The first line makes ten small C repos and twenty patch branches. Six patches are bad on purpose:
 
 ```
-published 0001-883d7ea7 as the first known-good
-known-good is 0001-883d7ea7
+published 0001-883d7ea7 as the first golden
+golden is 0001-883d7ea7
 alone: 16 of 20 patches pass
 together: P06, P18 cannot ship together, holding P18
 together: P09, P15 cannot ship together, holding P15
@@ -60,11 +60,11 @@ docker run --rm -v "$PWD":/w -w /w python:3.12-bookworm sh -c "pip install -q . 
 
 ```mermaid
 flowchart TD
-  k[known-good pins] --> a[each patch alone, plus every repo that depends on it]
+  k[golden pins] --> a[each patch alone, plus every repo that depends on it]
   a -- fails --> r[rejected]
   a -- passes --> t[all passing patches together]
   t -- fails --> d[delta debugging: smallest set that fails] --> h[hold the newest patch in it] --> t
-  t -- passes --> p[pins, archive, checksums, signature] --> n[known-good moves]
+  t -- passes --> p[pins, archive, checksums, signature] --> n[golden moves]
 ```
 
 The demo repos and what depends on what:
@@ -109,7 +109,7 @@ build-board train rollback --state demo/state2 --allowed-signers allowed_signers
 build-board train status --state demo/state2
 ```
 
-Rollback checks the old release before it moves known-good, and refuses if a file changed. `release_key` has no passphrase because this is a demo. Keep a real one in your CI's secret store.
+Rollback checks the old release before it moves golden, and refuses if a file changed. `release_key` has no passphrase because this is a demo. Keep a real one in your CI's secret store.
 
 The commits for the merged patches are stored in your repos under `refs/build-board/`. No branch is changed, unless you ask for `--release-branch`.
 
@@ -132,9 +132,9 @@ build-board train run demo/train.json --state demo/state3 --in-order --release-b
 ```
 
 ```
-staging + P03: accepted
-staging + P04: rejected, staging stays as it was
-staging + P05: accepted
+G + 2 + P03: test passed, moved to staging
+G + 3 + P04: test failed, check-in rejected
+G + 3 + P05: test passed, moved to staging
 ```
 
 Or give every PR its own run, so golden itself moves with each one. `--only` picks the patch:
@@ -177,7 +177,7 @@ build-board train run demo/cards.json --state demo/state
 
 ```
 card3 is out: health check: FAIL link is down
-known-good is 0002-a218b4a1
+golden is 0002-a218b4a1
 alone: 2 of 4 patches pass
 together: P21 fails on another card, rejecting it
 
@@ -192,9 +192,9 @@ All four patches build and pass their own tests. `build-board train status --sta
 ```mermaid
 flowchart TD
   h[health check every card] -- unhealthy --> out[card is taken out]
-  h -- healthy --> g[run known-good on it] -- fails --> out
+  h -- healthy --> g[run golden on it] -- fails --> out
   g -- passes --> a[each patch on one card] --> t[all patches together on every healthy card]
-  t -- passes --> n[known-good moves]
+  t -- passes --> n[golden moves]
   a & t -- fails --> c[health check that card]
   c -- unhealthy --> out
   c -- healthy --> b[the patch is to blame]
@@ -202,7 +202,7 @@ flowchart TD
 
 | Rule | Why |
 |---|---|
-| Cards run known-good first | a card that fails what already works is the problem, not the patch |
+| Cards run golden first | a card that fails what already works is the problem, not the patch |
 | One test at a time per card, locked per machine | two tests on one card spoil each other's result |
 | One card for a patch alone, every card before a release | card time is scarce, a release goes everywhere |
 | A patch that takes down two cards is blamed | otherwise one bad patch uses up the pool |
@@ -222,7 +222,7 @@ To use real cards, replace the two commands. They run next to your train file an
 
 ## If it stops halfway
 
-Run it again. Known-good only moves after a release is complete, the system drops the lock when the process ends, and half-written files are removed at the next start.
+Run it again. Golden only moves after a release is complete, the system drops the lock when the process ends, and half-written files are removed at the next start.
 
 ## Your own repos
 
@@ -249,7 +249,26 @@ docker build -t bb-jenkins -f examples/train/jenkins/Dockerfile .
 docker run --rm -p 127.0.0.1:8080:8080 bb-jenkins
 ```
 
-Open <http://localhost:8080/job/patch-train/>. The job starts by itself and ends unstable (yellow), since six patches do not ship. Then pick **Build with Parameters** and `cards.json`, or type one patch ID to run just that one: known-good was kept, so it starts from the first build's release. This container has no login, so keep it on localhost.
+Open <http://localhost:8080/job/patch-train/>. The job starts by itself and ends unstable (yellow), since six patches do not ship. Then pick **Build with Parameters** and `cards.json`, or type one patch ID to run just that one: golden was kept, so it starts from the first build's release. This container has no login, so keep it on localhost.
+
+### New pull requests start by themselves
+
+The second job, `patch-train-prs`, looks for new `pr/*` branches in all ten repos every minute. Open two at once, one good and one that does not compile:
+
+```
+docker exec CONTAINER git -C /var/jenkins_home/pr-train/demo/repos/common branch pr/1 patch/P01
+docker exec CONTAINER git -C /var/jenkins_home/pr-train/demo/repos/hal branch pr/2 patch/P04
+```
+
+`CONTAINER` is the name `docker ps` shows. Within a minute `common#1` is in the new golden and on the `release` branch, and `hal#2` is rejected.
+
+It is one flag, so any CI can do it. On your own clones:
+
+```
+build-board train run train.json --state state --new 'refs/pull/*/head' --in-order --release-branch release
+```
+
+`--new` fetches from `origin` and runs each commit once. A rejected pull request is tested again after its next push. Nothing is merged or pushed to `origin`, and no status is posted on the pull request.
 
 ## History
 
