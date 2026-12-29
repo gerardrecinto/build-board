@@ -113,6 +113,63 @@ Rollback checks the old release before it moves known-good, and refuses if a fil
 
 The commits for the merged patches are stored in your repos under `refs/build-board/`. No branch is changed.
 
+## Cards
+
+One board on a desk works or it doesn't. A rack has many cards, some are a different revision, and on any day one is broken. So a failed test has two possible causes, and the train has to say which. `cards.json` is a second train on four simulated cards. It starts from the release the first train made:
+
+```
+build-board train run demo/cards.json --state demo/state
+```
+
+```
+card3 is out: health check: FAIL link is down
+known-good is 0002-a218b4a1
+alone: 2 of 4 patches pass
+together: P21 fails on another card, rejecting it
+
+P21  dma        rejected  card2: FAIL a full frame is 11 bytes, the queue holds 10
+P22  runtime    rejected  card1: FAIL output 6 is 100, the reference is 126
+P23  runtime    rejected  card2: no result after 10s
+P24  tools      shipped
+```
+
+All four patches build and pass their own tests. `build-board train status --state demo/state` now shows three releases, each built on the one before.
+
+```mermaid
+flowchart TD
+  h[health check every card] -- unhealthy --> out[card is taken out]
+  h -- healthy --> g[run known-good on it] -- fails --> out
+  g -- passes --> a[each patch on one card] --> t[all patches together on every healthy card]
+  t -- passes --> n[known-good moves]
+  a & t -- fails --> c[health check that card]
+  c -- unhealthy --> out
+  c -- healthy --> b[the patch is to blame]
+```
+
+| Rule | Why |
+|---|---|
+| Cards run known-good first | a card that fails what already works is the problem, not the patch |
+| One test at a time per card, locked per machine | two tests on one card spoil each other's result |
+| One card for a patch alone, every card before a release | card time is scarce, a release goes everywhere |
+| A patch that takes down two cards is blamed | otherwise one bad patch uses up the pool |
+| Fewer than `min_healthy` cards stops the train, exit 2 | a release tested on too few cards is a guess |
+
+To use real cards, replace the two commands. They run next to your train file and get `BB_DEVICE` (the card) and `BB_SDK` (JSON, repo to output directory, in link order). Exit 0 is a pass:
+
+```json
+"devices": {
+  "names": ["card0", "card1", "card2", "card3"],
+  "min_healthy": 3,
+  "timeout_s": 10,
+  "health": ["{python}", "card.py", "health"],
+  "test": ["{python}", "card.py", "test"]
+}
+```
+
+## If it stops halfway
+
+Run it again. Known-good only moves after a release is complete, the system drops the lock when the process ends, and half-written files are removed at the next start.
+
 ## Your own repos
 
 ```json
@@ -138,7 +195,7 @@ docker build -t bb-jenkins -f examples/train/jenkins/Dockerfile .
 docker run --rm -p 127.0.0.1:8080:8080 bb-jenkins
 ```
 
-Open <http://localhost:8080/job/patch-train/>. The job starts by itself and ends unstable (yellow), since six patches do not ship. This container has no login, so keep it on localhost.
+Open <http://localhost:8080/job/patch-train/>. The job starts by itself and ends unstable (yellow), since six patches do not ship. Then pick **Build with Parameters** and `cards.json`: known-good was kept, so it starts from the first build's release. This container has no login, so keep it on localhost.
 
 ## History
 
@@ -146,8 +203,8 @@ Open <http://localhost:8080/job/patch-train/>. The job starts by itself and ends
 
 ## Limits
 
-- The C code is a toy model written for the demo. Nothing here ran on a real device.
-- Everything runs on one machine. The lock on the state directory is a local file, so don't share it over a network.
+- The C code is a toy model written for the demo. The cards are simulated too: a script with a queue size per card. Nothing here ran on a real device.
+- Everything runs on one machine. The locks on the state directory and on cards are local files, so don't share them over a network.
 - Patches run their own build scripts with your user's rights. Use a container for patches you don't trust.
 - A smallest failing set is one where every patch is needed for the failure. There can be more than one, and the train finds them one after another.
 - Static analysis is read from a report. The demo does not produce one.

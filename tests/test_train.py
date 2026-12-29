@@ -280,3 +280,112 @@ def test_ten_repo_demo(tmp_path):
     with tarfile.open(next((Path(state) / "releases" / r.version).glob("*.tar.gz"))) as t:
         names = t.getnames()
     assert "runtime/lib/libruntime.a" in names and not any("reports" in n for n in names)
+
+
+# A card passes when the SDK has none of the words it can't stand. A card named in dead.txt fails its health check.
+CARD = """
+import json, os, sys, time
+from pathlib import Path
+card, here = os.environ["BB_DEVICE"], Path(__file__).parent
+dead = here / "dead.txt"
+if sys.argv[1] == "health":
+    sys.exit("FAIL link is down" if dead.exists() and card in dead.read_text().split() else 0)
+words = " ".join(Path(d, "words.txt").read_text() for d in json.loads(os.environ["BB_SDK"]).values()).split()
+with open(here / "ran.txt", "a") as f:
+    f.write(card + "\\n")
+if "hang" in words:
+    time.sleep(60)
+if "killer" in words:
+    with open(dead, "a") as f:
+        f.write(card + "\\n")
+    sys.exit("FAIL card went away")
+if f"not-{card}" in words:
+    sys.exit("FAIL wrong output")
+"""
+
+
+def with_cards(tmp_path, m, least, timeout_s=20):
+    (tmp_path / "card.py").write_text(CARD)
+    cfg = json.loads(Path(m).read_text())
+    cfg["devices"] = {"names": ["c0", "c1", "c2"], "min_healthy": least, "timeout_s": timeout_s, "health": ["{python}", "card.py", "health"], "test": ["{python}", "card.py", "test"]}
+    Path(m).write_text(json.dumps(cfg))
+
+
+def statuses(r):
+    return {o.patch.id: o.status for o in r.outcomes}
+
+
+def test_each_release_becomes_the_base_of_the_next_train(tmp_path):
+    m, state = make(tmp_path, {"lib": ([], []), "app": (["lib"], ["x y"])}, [("A", "lib", "x"), ("B", "app", "y"), ("C", "app", "z")])
+    cfg = json.loads(Path(m).read_text())
+    patches = {p["id"]: p for p in cfg["patches"]}
+    got = []
+    for ids in (["A"], ["B"], ["C"]):
+        Path(m).write_text(json.dumps({**cfg, "patches": [patches[i] for i in ids]}))
+        got.append(train.run(train.load(m), state))
+    assert [statuses(r) for r in got] == [{"A": "shipped"}, {"B": "rejected"}, {"C": "shipped"}]
+    assert got[1].version == "" and got[2].baseline == got[0].version  # B passes on the first base, not on the new one
+    assert train.known_good(state)["baseline"] == got[0].version
+
+
+def test_a_killed_train_does_not_block_the_next_one(tmp_path):
+    m, state = make(tmp_path, {"lib": ([], [])}, [("A", "lib", "x")])
+    code = f"from build_board import train; import time\nwith train.locked({state!r}):\n    print('in', flush=True)\n    time.sleep(60)"
+    p = subprocess.Popen([sys.executable, "-c", code], stdout=subprocess.PIPE)
+    assert p.stdout.readline().strip() == b"in"
+    with pytest.raises(train.TrainError, match="another train is running"):
+        train.run(train.load(m), state)
+    left = Path(state, "releases", "tmp-half")
+    left.mkdir(parents=True)
+    p.kill()
+    p.wait()
+    assert statuses(train.run(train.load(m), state)) == {"A": "shipped"}
+    assert not left.exists()
+
+
+def test_a_patch_that_fails_on_one_card_only_does_not_ship(tmp_path):
+    m, state = make(tmp_path, {"lib": ([], [])}, [("A", "lib", "not-c2"), ("B", "lib", "fine")])
+    with_cards(tmp_path, m, 3)
+    r = train.run(train.load(m), state)
+    assert statuses(r) == {"A": "rejected", "B": "shipped"}
+    assert r.outcomes[0].stage == "device" and "c2: FAIL wrong output" in r.outcomes[0].detail
+    assert train.known_good(state)["devices"] == ["c0", "c1", "c2"]
+
+
+def test_a_dead_card_is_taken_out_and_no_patch_is_blamed(tmp_path):
+    m, state = make(tmp_path, {"lib": ([], [])}, [("A", "lib", "fine")])
+    with_cards(tmp_path, m, 2)
+    (tmp_path / "dead.txt").write_text("c1")
+    r = train.run(train.load(m), state)
+    assert statuses(r) == {"A": "shipped"} and "link is down" in r.cards["c1"]
+    assert "c1" not in (tmp_path / "ran.txt").read_text().split()
+    assert train.known_good(state)["devices"] == ["c0", "c2"]
+
+
+def test_too_few_cards_stops_the_train_and_keeps_known_good(tmp_path):
+    m, state = make(tmp_path, {"lib": ([], [])}, [("A", "lib", "fine")])
+    with_cards(tmp_path, m, 3)
+    cfg = Path(m).read_text()
+    Path(m).write_text(json.dumps({**json.loads(cfg), "patches": []}))
+    train.run(train.load(m), state)
+    before = train.known_good(state)["version"]
+    Path(m).write_text(cfg)
+    (tmp_path / "dead.txt").write_text("c0")
+    assert main(["train", "run", m, "--state", state]) == 2
+    assert train.known_good(state)["version"] == before
+
+
+def test_a_patch_that_takes_down_cards_is_blamed_before_the_pool_is_gone(tmp_path):
+    m, state = make(tmp_path, {"lib": ([], [])}, [("K", "lib", "killer"), ("B", "lib", "fine")])
+    with_cards(tmp_path, m, 1)
+    r = train.run(train.load(m), state)
+    assert statuses(r) == {"K": "rejected", "B": "shipped"}
+    assert r.outcomes[0].detail.startswith("took down ")
+    assert sum(1 for why in r.cards.values() if why) == 2
+
+
+def test_a_job_that_hangs_on_a_card_is_stopped(tmp_path):
+    m, state = make(tmp_path, {"lib": ([], [])}, [("H", "lib", "hang")])
+    with_cards(tmp_path, m, 3, timeout_s=3)
+    r = train.run(train.load(m), state, retries=0)
+    assert statuses(r) == {"H": "rejected"} and "no result after 3s" in r.outcomes[0].detail

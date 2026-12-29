@@ -78,6 +78,12 @@ def _train(args: argparse.Namespace) -> int:
         shipped = sum(o.status == "shipped" for o in r.outcomes)
         print(f"{shipped} of {len(r.outcomes)} patches shipped in {r.version}" if r.version else f"nothing new to publish, known-good stays {r.baseline}")
         print(f"{r.jobs_run} builds in {r.seconds:.1f}s. Building every candidate in full would take {r.jobs_asked}")
+        if r.cards:
+            used = [c for c, why in r.cards.items() if not why]
+            print(f"{r.card_tests} card tests on {', '.join(used)}")
+            for c, why in r.cards.items():
+                if why:
+                    print(f"{c} was taken out: {why}")
         if r.flaky:
             print(f"flaky, passed on a retry: {', '.join(r.flaky)}")
         if r.version and not args.sign_key:

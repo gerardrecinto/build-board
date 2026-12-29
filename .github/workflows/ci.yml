@@ -38,6 +38,11 @@ jobs:
           rc=0; build-board train run demo/train.json --state demo/state --sign-key key --db demo/t.db --out demo/page || rc=$?
           test "$rc" = 1
           grep -q "With P09" demo/page/index.html
+          rc=0; build-board train run demo/cards.json --state demo/state --sign-key key | tee cards.txt || rc=${PIPESTATUS[0]}
+          test "$rc" = 1
+          grep -q "^P21 .*rejected  card2: FAIL a full frame" cards.txt
+          grep -q "^P23 .*no result after" cards.txt
+          grep -q "^1 of 4 patches shipped in 0003" cards.txt
           build-board train verify --state demo/state --allowed-signers signers
           build-board train rollback --state demo/state --allowed-signers signers
           build-board train status --state demo/state
@@ -69,6 +74,11 @@ jobs:
           rc=0; build-board train run demo/train.json --state demo/state --sign-key key --db demo/t.db --out demo/page || rc=$?
           test "$rc" = 1
           grep -q "With P09" demo/page/index.html
+          rc=0; build-board train run demo/cards.json --state demo/state --sign-key key | tee cards.txt || rc=${PIPESTATUS[0]}
+          test "$rc" = 1
+          grep -q "^P21 .*rejected  card2: FAIL a full frame" cards.txt
+          grep -q "^P23 .*no result after" cards.txt
+          grep -q "^1 of 4 patches shipped in 0003" cards.txt
           build-board train verify --state demo/state --allowed-signers signers
           build-board train rollback --state demo/state --allowed-signers signers
           build-board train status --state demo/state
