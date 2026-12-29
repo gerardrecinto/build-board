@@ -71,6 +71,8 @@ build-board train run demo/train.json --state demo/state --out demo/page
 build-board train run demo/cards.json --state demo/state   # next release, tested on four simulated cards
 ```
 
+To watch golden move from G0 to G3, with a rejected PR on the way: `python examples/train/flow.py`.
+
 The demo is ten small C repos and twenty patches, six of them bad on purpose. It needs gcc or clang. See [docs/PATCH_TRAIN.md](docs/PATCH_TRAIN.md) for the output, the design choices and a Jenkins you can start with one command.
 
 ## The manifest
