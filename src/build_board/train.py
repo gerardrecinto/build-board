@@ -25,7 +25,7 @@ import sys
 import tarfile
 import tempfile
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
 from . import coverage, fleet, graph, static
 
@@ -98,6 +98,15 @@ class Report:
     flaky: list[str]
     cards: dict[str, str] = field(default_factory=dict)  # card: why it was taken out, empty when it was used
     card_tests: int = 0
+
+
+def only(cfg: Config, ids: list[str]) -> Config:
+    """The same train with just these patches, in the order given."""
+    by_id = {p.id: p for p in cfg.patches}
+    unknown = [i for i in ids if i not in by_id]
+    if unknown:
+        raise TrainError(f"no patch {', '.join(unknown)} in the train file")
+    return replace(cfg, patches=[by_id[i] for i in dict.fromkeys(ids)])
 
 
 def load(path: str) -> Config:

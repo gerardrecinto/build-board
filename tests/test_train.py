@@ -425,3 +425,19 @@ def test_release_branch_follows_known_good_and_never_takes_over_a_branch(tmp_pat
         train.run(train.load(m), state, release_branch="release")
     with pytest.raises(train.TrainError, match="checked out"):
         train.run(train.load(m), state, release_branch="main")
+
+
+def test_one_run_per_patch_moves_golden_only_on_a_pass(tmp_path, capsys):
+    m, state = make(tmp_path, {"lib": ([], []), "app": (["lib"], ["bad"])}, [("PR1", "lib", "x"), ("PR2", "app", "bad"), ("PR3", "app", "z")])
+
+    def run(pid):
+        code = main(["train", "run", m, "--state", state, "--only", pid])
+        return code, train.known_good(state)
+
+    ok1, g1 = run("PR1")
+    bad, still = run("PR2")
+    ok3, g2 = run("PR3")
+    assert (ok1, bad, ok3) == (0, 1, 0)
+    assert still == g1 and g2["baseline"] == g1["version"]
+    assert g2["pins"]["lib"] == g1["pins"]["lib"]  # PR3 was built on the lib that has PR1 in it
+    assert run("PR9")[0] == 2 and "no patch PR9" in capsys.readouterr().err

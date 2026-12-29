@@ -137,6 +137,21 @@ staging + P04: rejected, staging stays as it was
 staging + P05: accepted
 ```
 
+Or give every PR its own run, so golden itself moves with each one. `--only` picks the patch:
+
+```
+build-board train run demo/train.json --state demo/state4 --only P01
+build-board train run demo/train.json --state demo/state4 --only P04
+build-board train run demo/train.json --state demo/state4 --only P03
+build-board train status --state demo/state4
+```
+
+| Run | Result | Golden after it |
+|---|---|---|
+| G0 + P01 | passes | G1 |
+| G1 + P04 | does not compile, rejected | still G1 |
+| G1 + P03 | passes | G2 |
+
 PR2 is not tested on the old G, it is tested on the G that already has PR1 in it. PRs may come from any of the repos.
 
 `--release-branch` keeps that branch of every repo at golden. It moves only after everything passed, goes back with a rollback, and the train refuses to touch a branch that has commits it did not release. Ten branches can't move at the same moment, so the file `known-good.json` decides, and the branches follow it.
@@ -234,7 +249,7 @@ docker build -t bb-jenkins -f examples/train/jenkins/Dockerfile .
 docker run --rm -p 127.0.0.1:8080:8080 bb-jenkins
 ```
 
-Open <http://localhost:8080/job/patch-train/>. The job starts by itself and ends unstable (yellow), since six patches do not ship. Then pick **Build with Parameters** and `cards.json`: known-good was kept, so it starts from the first build's release. This container has no login, so keep it on localhost.
+Open <http://localhost:8080/job/patch-train/>. The job starts by itself and ends unstable (yellow), since six patches do not ship. Then pick **Build with Parameters** and `cards.json`, or type one patch ID to run just that one: known-good was kept, so it starts from the first build's release. This container has no login, so keep it on localhost.
 
 ## History
 

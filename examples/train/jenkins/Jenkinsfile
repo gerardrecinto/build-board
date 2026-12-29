@@ -4,6 +4,7 @@ pipeline {
   agent any
   parameters {
     choice(name: 'TRAIN', choices: ['train.json', 'cards.json'], description: 'cards.json starts from the release train.json made')
+    string(name: 'PATCH', defaultValue: '', description: 'One patch, for example P01. Empty runs them all. Point your PR trigger here')
   }
   options {
     disableConcurrentBuilds()
@@ -13,6 +14,7 @@ pipeline {
   environment {
     STATE = "${JENKINS_HOME}/patch-train"
     TRAIN_FILE = "${params.TRAIN ?: 'train.json'}"  // a new job has no parameters on its first build
+    PATCH_ID = "${params.PATCH ?: ''}"
     BB = "${WORKSPACE}/venv/bin/build-board"
   }
   stages {
@@ -30,7 +32,7 @@ pipeline {
       steps {
         script {
           // 0: every patch shipped. 1: some were held or rejected. 2: the train itself broke.
-          int rc = sh(returnStatus: true, script: '$BB train run "$STATE/demo/$TRAIN_FILE" --state "$STATE" --db "$STATE/trains.db" --out page')
+          int rc = sh(returnStatus: true, script: '$BB train run "$STATE/demo/$TRAIN_FILE" --state "$STATE" --db "$STATE/trains.db" --out page ${PATCH_ID:+--only "$PATCH_ID"}')
           if (rc == 1) { unstable('Some patches did not ship, see page/index.html') }
           if (rc > 1) { error("build-board exited ${rc}") }
         }

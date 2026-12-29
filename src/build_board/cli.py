@@ -69,7 +69,10 @@ def _changed_files(data: dict, path: str, strip: str) -> list[str]:
 
 def _train(args: argparse.Namespace) -> int:
     if args.train_cmd == "run":
-        r = train.run(train.load(args.manifest), args.state, args.jobs, args.retries, args.sign_key, say=lambda m: print(m, flush=True), in_order=args.in_order, release_branch=args.release_branch)
+        cfg = train.load(args.manifest)
+        if args.only:
+            cfg = train.only(cfg, args.only)
+        r = train.run(cfg, args.state, args.jobs, args.retries, args.sign_key, say=lambda m: print(m, flush=True), in_order=args.in_order, release_branch=args.release_branch)
         print()
         for o in r.outcomes:
             why = f"with {', '.join(o.conflicts_with)}: " if o.conflicts_with else ""
@@ -164,6 +167,7 @@ def main(argv: list[str] | None = None) -> int:
     ru.add_argument("manifest", metavar="TRAIN_JSON")
     ru.add_argument("--jobs", type=int, default=os.cpu_count() or 4, help="parallel builds")
     ru.add_argument("--retries", type=int, default=1, help="extra tries for a failed job. One that then passes is reported as flaky")
+    ru.add_argument("--only", nargs="+", metavar="ID", help="run just these patches, for example the one that was pushed")
     ru.add_argument("--in-order", action="store_true", help="test each patch on top of the ones accepted before it, like a merge queue, instead of each one alone")
     ru.add_argument("--release-branch", metavar="NAME", help="keep this branch of every repo at known-good, so it only ever holds what passed")
     ru.add_argument("--sign-key", metavar="FILE", help="SSH private key that signs the release")
