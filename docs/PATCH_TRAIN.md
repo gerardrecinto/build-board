@@ -289,3 +289,14 @@ build-board train run train.json --state state --new 'refs/pull/*/head' --in-ord
 - Patches run their own build scripts with your user's rights. Use a container for patches you don't trust.
 - A smallest failing set is one where every patch is needed for the failure. There can be more than one, and the train finds them one after another.
 - Static analysis is read from a report. The demo does not produce one.
+
+## On a real SDK
+
+[`examples/cloud-ai-100`](../examples/cloud-ai-100) runs open pull requests of Qualcomm's public Cloud AI 100 SDK through the same flow, one run each, with real commits and real builds. It is my own demo, not a Qualcomm pipeline, and it changes nothing upstream. On Linux with cmake 3.24+, g++, libudev-dev and libpci-dev, about an hour:
+
+```
+python examples/cloud-ai-100/replay.py run --os 24.04 --work work --out results-24.04.json
+python examples/cloud-ai-100/replay.py page results-24.04.json --out page
+```
+
+The build and a tool start check are real. No accelerator card is involved. GitHub Actions runs it in `cloud-ai-100.yml`. The Jenkinsfile beside it runs the same script and has not been run on a server yet.
