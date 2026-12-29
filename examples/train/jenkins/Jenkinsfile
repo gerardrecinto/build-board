@@ -1,4 +1,4 @@
-// Patch train on Jenkins. State (known-good, releases, build cache) lives outside the workspace,
+// Patch train on Jenkins. State (golden, releases, build cache) lives outside the workspace,
 // so it survives between builds. One train at a time, because they share that state.
 pipeline {
   agent any
@@ -23,7 +23,7 @@ pipeline {
         sh '''
           rm -rf venv page && python3 -m venv venv
           cp -r /opt/build-board src && venv/bin/pip install -q ./src && rm -rf src
-          # The repos hold the commits known-good points at, so they are kept too.
+          # The repos hold the commits golden points at, so they are kept too.
           mkdir -p "$STATE" && [ -d "$STATE/demo" ] || venv/bin/python /opt/build-board/examples/train/make_demo.py "$STATE/demo"
         '''
       }

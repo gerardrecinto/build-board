@@ -72,14 +72,21 @@ def _train(args: argparse.Namespace) -> int:
         cfg = train.load(args.manifest)
         if args.only:
             cfg = train.only(cfg, args.only)
+        if args.new:
+            cfg = train.new_patches(cfg, args.state, args.new)
+            print(f"new: {', '.join(p.id for p in cfg.patches) or 'nothing'}", flush=True)
+            if not cfg.patches and train.known_good(args.state):
+                return 0
         r = train.run(cfg, args.state, args.jobs, args.retries, args.sign_key, say=lambda m: print(m, flush=True), in_order=args.in_order, release_branch=args.release_branch)
+        if args.new:
+            train.mark_seen(cfg, args.state)
         print()
         for o in r.outcomes:
             why = f"with {', '.join(o.conflicts_with)}: " if o.conflicts_with else ""
             print(f"{o.patch.id}  {o.patch.repo:<10} {o.status:<9} {why}{o.detail}".rstrip())
         print()
         shipped = sum(o.status == "shipped" for o in r.outcomes)
-        print(f"{shipped} of {len(r.outcomes)} patches shipped in {r.version}" if r.version else f"nothing new to publish, known-good stays {r.baseline}")
+        print(f"{shipped} of {len(r.outcomes)} patches shipped in {r.version}" if r.version else f"nothing new to publish, golden stays {r.baseline}")
         print(f"{r.jobs_run} builds in {r.seconds:.1f}s. Building every candidate in full would take {r.jobs_asked}")
         if r.cards:
             used = [c for c, why in r.cards.items() if not why]
@@ -118,7 +125,7 @@ def _train(args: argparse.Namespace) -> int:
             print(f"{version}: checksums match" + (", signature is good" if args.allowed_signers else ", signature not checked"))
         return 1 if problems else 0
     old, new = train.rollback(args.state, args.to, args.allowed_signers)
-    print(f"known-good moved from {old} to {new}")
+    print(f"golden moved from {old} to {new}")
     return 0
 
 
@@ -167,19 +174,21 @@ def main(argv: list[str] | None = None) -> int:
     ru.add_argument("manifest", metavar="TRAIN_JSON")
     ru.add_argument("--jobs", type=int, default=os.cpu_count() or 4, help="parallel builds")
     ru.add_argument("--retries", type=int, default=1, help="extra tries for a failed job. One that then passes is reported as flaky")
-    ru.add_argument("--only", nargs="+", metavar="ID", help="run just these patches, for example the one that was pushed")
+    pick = ru.add_mutually_exclusive_group()
+    pick.add_argument("--only", nargs="+", metavar="ID", help="run just these patches, for example the one that was pushed")
+    pick.add_argument("--new", metavar="REF", help="run the refs no train has tested yet, for example 'pr/*' or 'refs/pull/*/head'. Fetches from origin if the repo has one")
     ru.add_argument("--in-order", action="store_true", help="test each patch on top of the ones accepted before it, like a merge queue, instead of each one alone")
-    ru.add_argument("--release-branch", metavar="NAME", help="keep this branch of every repo at known-good, so it only ever holds what passed")
+    ru.add_argument("--release-branch", metavar="NAME", help="keep this branch of every repo at golden, so it only ever holds what passed")
     ru.add_argument("--sign-key", metavar="FILE", help="SSH private key that signs the release")
     ru.add_argument("--db", metavar="FILE", help="save the result to this SQLite file")
     ru.add_argument("--out", metavar="DIR", help="write an HTML page here")
-    st = ts.add_parser("status", help="list releases and show which one is known-good")
+    st = ts.add_parser("status", help="list releases and show which one is golden")
     ve = ts.add_parser("verify", help="check a release's checksums, and its signature if you pass --allowed-signers")
-    ve.add_argument("version", nargs="?", help="default: known-good")
-    rb = ts.add_parser("rollback", help="move known-good back to an earlier release")
+    ve.add_argument("version", nargs="?", help="default: golden")
+    rb = ts.add_parser("rollback", help="move golden back to an earlier release")
     rb.add_argument("--to", metavar="VERSION", help="default: the release before the current one")
     for x in (ru, st, ve, rb):
-        x.add_argument("--state", required=True, metavar="DIR", help="where releases, known-good and the build cache live")
+        x.add_argument("--state", required=True, metavar="DIR", help="where releases, golden and the build cache live")
     for x in (ve, rb):
         x.add_argument("--allowed-signers", metavar="FILE", help="ssh allowed_signers file. The release must be signed by one of them")
 

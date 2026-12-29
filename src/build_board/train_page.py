@@ -22,7 +22,7 @@ def render(r: Report) -> str:
     for o in r.outcomes:
         why = f"With {', '.join(o.conflicts_with)}: {o.detail}" if o.conflicts_with else o.detail
         rows.append(f'<tr><td>{escape(o.patch.id)}</td><td>{escape(o.patch.repo)}</td><td class="{o.status}"><b>{o.status}</b></td><td>{escape(why)}</td></tr>')
-    head = f"Released {escape(r.version)}" if r.version else f"Nothing released, known-good stays {escape(r.baseline)}"
+    head = f"Released {escape(r.version)}" if r.version else f"Nothing released, golden stays {escape(r.baseline)}"
     flaky = f"<p>Flaky, passed on a retry: {escape(', '.join(r.flaky))}</p>" if r.flaky else ""
     cards = "".join(f"<li>{escape(c)}: {'taken out, ' + escape(why) if why else 'used'}</li>" for c, why in r.cards.items())
     cards = f"<h2>Cards</h2><p>{r.card_tests} card tests.</p><ul>{cards}</ul>" if cards else ""

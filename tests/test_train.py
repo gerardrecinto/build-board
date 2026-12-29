@@ -397,7 +397,8 @@ def test_in_order_tests_each_patch_on_top_of_the_accepted_ones(tmp_path):
     said = []
     r = train.run(train.load(m), state, say=said.append, in_order=True)
     assert statuses(r) == {"A": "shipped", "B": "rejected", "C": "shipped"}
-    assert [s for s in said if s.startswith("staging +")] == ["staging + A: accepted", "staging + B: rejected, staging stays as it was", "staging + C: accepted"]
+    assert [s for s in said if s.startswith("G")] == ["G + A: test passed, moved to staging", "G + 1 + B: test failed, check-in rejected", "G + 1 + C: test passed, moved to staging"]
+    assert any(s.startswith("staging merged all together: test passed, 0002-") for s in said)
     assert train.known_good(state)["patches"] == ["A", "C"]
 
 
@@ -454,3 +455,55 @@ def test_ctrl_c_ends_without_a_traceback(tmp_path, monkeypatch, capsys):
     assert "safe to run the same command again" in capsys.readouterr().err
     monkeypatch.undo()
     assert statuses(train.run(train.load(m), state)) == {"A": "shipped"}
+
+
+def test_new_pull_requests_are_tested_once_and_again_after_a_push(tmp_path, capsys):
+    m, state = make(tmp_path, {"lib": ([], []), "app": (["lib"], ["bad"])}, [("P1", "lib", "x"), ("P2", "app", "bad")])
+    git(tmp_path / "lib", "branch", "pr/1", "P1")
+    git(tmp_path / "app", "branch", "pr/2", "P2")
+    args = ["train", "run", m, "--state", state, "--new", "pr/*", "--in-order", "--release-branch", "release"]
+    assert main(args) == 1
+    out = capsys.readouterr().out
+    assert "lib#1" in out and "app#2" in out and "rejected" in out
+    good = train.known_good(state)
+    assert good["patches"] == ["lib#1"]
+    assert git(tmp_path / "lib", "rev-parse", "release").strip() == good["pins"]["lib"]
+
+    assert main(args) == 0
+    assert "new: nothing" in capsys.readouterr().out and train.known_good(state) == good
+
+    app = tmp_path / "app"
+    git(app, "checkout", "-q", "pr/2")
+    (app / "P2.txt").write_text("fine")
+    git(app, "commit", "-qam", "fixed")
+    git(app, "checkout", "-q", "main")
+    git(app, "branch", "pr/3", "main")
+    assert main(args) == 0
+    assert train.known_good(state)["baseline"] == good["version"]
+    assert git(app, "show", "release:P2.txt") == "fine"
+
+
+def test_new_pull_requests_come_from_origin(tmp_path, capsys):
+    m, state = make(tmp_path, {"lib": ([], [])}, [("tmp", "lib", "x")])
+    origin = tmp_path / "origin.git"
+    git(tmp_path, "clone", "-q", "--bare", str(tmp_path / "lib"), str(origin))
+    git(tmp_path / "lib", "branch", "-D", "tmp")
+    git(origin, "update-ref", "refs/pull/7/head", "tmp")
+    git(tmp_path / "lib", "remote", "add", "origin", str(origin))
+    assert main(["train", "run", m, "--state", state, "--new", "refs/pull/*/head"]) == 0
+    assert "lib#7" in capsys.readouterr().out
+    assert main(["train", "run", m, "--state", state, "--new", "refs/pull/7/head"]) == 2
+
+
+def test_a_train_that_breaks_tests_the_same_pull_requests_again(tmp_path, monkeypatch):
+    m, state = make(tmp_path, {"lib": ([], [])}, [("P1", "lib", "x")])
+    git(tmp_path / "lib", "branch", "pr/1", "P1")
+
+    def broken(*a, **k):
+        raise train.TrainError("disk full")
+
+    monkeypatch.setattr(train, "publish", broken)
+    assert main(["train", "run", m, "--state", state, "--new", "pr/*"]) == 2
+    monkeypatch.undo()
+    assert main(["train", "run", m, "--state", state, "--new", "pr/*"]) == 0
+    assert train.known_good(state)["patches"] == ["lib#1"]

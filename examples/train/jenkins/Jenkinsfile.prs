@@ -1,0 +1,33 @@
+// Watches every Git and picks up new pull requests by itself.
+// G + PR1 is tested before it goes to staging, then PR2 is tested on G + 1. Staging merges all together and is tested again.
+// If it passes, that is the new golden and goes into the release branch. If it fails, reject this check-in, golden stays.
+pipeline {
+  agent any
+  triggers { cron('* * * * *') }
+  options {
+    disableConcurrentBuilds()
+    buildDiscarder(logRotator(numToKeepStr: '200'))
+    timeout(time: 30, unit: 'MINUTES')
+  }
+  environment {
+    STATE = "${JENKINS_HOME}/pr-train"
+    BB = "${JENKINS_HOME}/pr-train/venv/bin/build-board"
+  }
+  stages {
+    stage('New pull requests') {
+      steps {
+        sh '''
+          mkdir -p "$STATE"
+          [ -x "$BB" ] || { rm -rf "$STATE/venv" src; python3 -m venv "$STATE/venv"; cp -r /opt/build-board src; "$STATE/venv/bin/pip" install -q ./src; rm -rf src; }
+          [ -d "$STATE/demo" ] || "$STATE/venv/bin/python" /opt/build-board/examples/train/make_demo.py "$STATE/demo"
+        '''
+        script {
+          int rc = sh(returnStatus: true, script: '$BB train run "$STATE/demo/train.json" --state "$STATE" --new "pr/*" --in-order --release-branch release')
+          if (rc == 1) { unstable('A check-in was rejected, it is not in golden') }
+          if (rc > 1) { error("build-board exited ${rc}") }
+        }
+        sh '$BB train status --state "$STATE"'
+      }
+    }
+  }
+}

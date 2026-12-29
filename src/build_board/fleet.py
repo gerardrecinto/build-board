@@ -137,10 +137,10 @@ class Fleet:
     def _require_enough(self) -> None:
         have = len(self.healthy())
         if have < self.cfg.min_healthy:
-            raise FleetError(f"{have} of {len(self.cfg.names)} cards are healthy, {self.cfg.min_healthy} needed. known-good did not move")
+            raise FleetError(f"{have} of {len(self.cfg.names)} cards are healthy, {self.cfg.min_healthy} needed. golden did not move")
 
     def start(self, key: str, sdk: dict[str, str]) -> None:
-        """Health check every card, then prove it on the known-good SDK. A card that fails what already works is the problem."""
+        """Health check every card, then prove it on the golden SDK. A card that fails what already works is the problem."""
 
         def one(card: str) -> str:
             with self._lease(card):
@@ -151,7 +151,7 @@ class Fleet:
                     self.tests_run += 1
                 why = self._command(self.cfg.test, card, sdk)
                 self._memo[key, card] = Result(not why)
-                return f"fails on known-good: {why}" if why else ""
+                return f"fails on golden: {why}" if why else ""
 
         for card, why in zip(self.cfg.names, self._map(one, self.cfg.names)):
             if why:
