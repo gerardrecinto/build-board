@@ -111,23 +111,24 @@ build-board train status --state demo/state2
 
 Rollback checks the old release before it moves known-good, and refuses if a file changed. `release_key` has no passphrase because this is a demo. Keep a real one in your CI's secret store.
 
-The commits for the merged patches are stored in your repos under `refs/build-board/`. No branch is changed.
+The commits for the merged patches are stored in your repos under `refs/build-board/`. No branch is changed, unless you ask for `--release-branch`.
 
-## Two ways to test a queue of patches
+## The golden SDK, one check-in at a time
 
-G0 is known-good, the golden SDK. Either way it moves to G1 only when the combined result passes, and the next run starts from G1.
+G is the golden SDK: one commit per repo, known to work together. A check-in is tested on top of it before it goes anywhere:
 
-| | Default | `--in-order` |
-|---|---|---|
-| Each patch is tested on | G0 | G0 plus every patch accepted before it |
-| A bad patch | rejected | rejected, staging stays as it was |
-| Two patches that clash | found when all are combined, then narrowed down to the smallest set | the one that came second is rejected |
-| Then | all together, on every card | the same |
-| In the demo | 232 builds, patches in parallel | 90 builds, one patch after the other |
-| Pick it when | patches come in batches and you want every author to hear about their own patch | patches come in one at a time, or builds are expensive |
+```mermaid
+flowchart LR
+  G[golden G] --> G1[G + PR1] --> T1{test} -- pass --> S[staging: G + 1]
+  T1 -- fail --> R[reject the check-in,<br>staging stays as it was]
+  S --> G2[G + 1 + PR2] --> T2{test} -- pass --> S2[staging: G + 2]
+  S2 --> A[all repos together,<br>on every card] -- pass --> N[new golden] --> B[release branch]
+  A -- fail --> K[bad patch is named,<br>golden stays G]
+  N -. next run starts here .-> G
+```
 
 ```
-build-board train run demo/train.json --state demo/state3 --in-order
+build-board train run demo/train.json --state demo/state3 --in-order --release-branch release
 ```
 
 ```
@@ -136,9 +137,20 @@ staging + P04: rejected, staging stays as it was
 staging + P05: accepted
 ```
 
-On the demo both ship the same 14 patches and the same SDK, bit for bit. CI compares the two.
+PR2 is not tested on the old G, it is tested on the G that already has PR1 in it. PRs may come from any of the repos.
 
-Known-good is one file that names a commit per repo, not a release branch in each repo. Ten branches can't move at the same moment, one file can.
+`--release-branch` keeps that branch of every repo at golden. It moves only after everything passed, goes back with a rollback, and the train refuses to touch a branch that has commits it did not release. Ten branches can't move at the same moment, so the file `known-good.json` decides, and the branches follow it.
+
+Without `--in-order` every patch is tested on the same G first, in parallel, and then all together:
+
+| | Default | `--in-order` |
+|---|---|---|
+| Each patch is tested on | G | G plus every patch accepted before it |
+| Two patches that clash | found when all are combined, then narrowed down to the smallest set | the one that came second is rejected |
+| In the demo | 232 builds, patches in parallel | 90 builds, one patch after the other |
+| Pick it when | patches come in batches and every author should hear about their own patch | patches come in one at a time, or builds are expensive |
+
+Both ship the same 14 demo patches as the same commits, and CI checks that. With gcc and clang on Linux and macOS the packages are the same bytes too. On Windows they are not.
 
 ## Cards
 

@@ -450,6 +450,41 @@ def _point(state: str, version: str) -> None:
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({"version": version}, f)
     os.replace(tmp, _state_path(state, "known-good.json"))
+    _sync_release_branch(state)
+
+
+def _release_branch(state: str) -> dict | None:
+    try:
+        with open(_state_path(state, "release-branch.json"), encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return None
+
+
+def _sync_release_branch(state: str) -> None:
+    """Point the release branch of every repo at known-good. Also after a rollback, and after a crash halfway."""
+    rb, good = _release_branch(state), known_good(state)
+    if rb and good:
+        for r, path in rb["paths"].items():
+            _git(path, "update-ref", f"refs/heads/{rb['name']}", good["pins"][r])
+
+
+def use_release_branch(cfg: Config, state: str, name: str) -> None:
+    """Remember the branch, after checking that moving it can't lose anybody's work."""
+    ours = [read_lock(state, v)["pins"] for v in versions(state)]
+    for r, path in cfg.paths.items():
+        ref = f"refs/heads/{name}"
+        if _git(path, "check-ref-format", ref, ok=(0, 1)).returncode:
+            raise TrainError(f"{name} is not a valid branch name")
+        if _git(path, "symbolic-ref", "--quiet", "HEAD", ok=(0, 1)).stdout.decode().strip() == ref:
+            raise TrainError(f"{r}: {name} is checked out. Pick a branch only the train writes to")
+        now = _git(path, "rev-parse", "--verify", "--quiet", ref, ok=(0, 1)).stdout.decode().strip()
+        if now and now not in [p.get(r) for p in ours]:
+            raise TrainError(f"{r}: {name} has commits this train did not release. Pick another branch")
+    tmp = _state_path(state, "release-branch.json.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"name": name, "paths": {r: os.path.abspath(p) for r, p in cfg.paths.items()}}, f)
+    os.replace(tmp, _state_path(state, "release-branch.json"))
 
 
 @contextlib.contextmanager
@@ -576,12 +611,15 @@ def rollback(state: str, to: str | None, allowed_signers: str | None) -> tuple[s
 # the train
 
 
-def run(cfg: Config, state: str, jobs: int = 4, retries: int = 1, sign_key: str | None = None, say=lambda s: None, in_order: bool = False) -> Report:
+def run(cfg: Config, state: str, jobs: int = 4, retries: int = 1, sign_key: str | None = None, say=lambda s: None, in_order: bool = False, release_branch: str | None = None) -> Report:
     start = time.monotonic()
     state = os.path.abspath(state)  # jobs run in their own directories
     if sign_key and not os.path.isfile(sign_key):
         raise TrainError(f"no signing key at {sign_key}")
     with locked(state):
+        if release_branch:
+            use_release_branch(cfg, state, release_branch)
+        _sync_release_branch(state)
         tree, b = Tree(cfg), Builder(cfg, state, jobs, retries)
         cards = None
         if cfg.devices:

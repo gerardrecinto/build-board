@@ -405,3 +405,23 @@ def test_in_order_still_needs_every_card_before_a_release(tmp_path):
     m, state = make(tmp_path, {"lib": ([], [])}, [("A", "lib", "not-c2"), ("B", "lib", "fine")])
     with_cards(tmp_path, m, 3)
     assert statuses(train.run(train.load(m), state, in_order=True)) == {"A": "rejected", "B": "shipped"}
+
+
+def test_release_branch_follows_known_good_and_never_takes_over_a_branch(tmp_path):
+    m, state = make(tmp_path, {"lib": ([], []), "app": (["lib"], ["bad"])}, [("A", "lib", "x"), ("B", "app", "bad")])
+    r = train.run(train.load(m), state, release_branch="release")
+
+    def at(repo):
+        return git(tmp_path / repo, "rev-parse", "release").strip()
+
+    good = train.known_good(state)
+    assert statuses(r) == {"A": "shipped", "B": "rejected"}
+    assert {n: at(n) for n in ("lib", "app")} == good["pins"]
+    assert main(["train", "rollback", "--state", state]) == 0
+    assert at("lib") == train.known_good(state)["pins"]["lib"] != good["pins"]["lib"]
+
+    git(tmp_path / "lib", "branch", "-f", "release", "A")  # somebody's own commit
+    with pytest.raises(train.TrainError, match="did not release"):
+        train.run(train.load(m), state, release_branch="release")
+    with pytest.raises(train.TrainError, match="checked out"):
+        train.run(train.load(m), state, release_branch="main")
