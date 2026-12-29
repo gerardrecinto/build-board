@@ -1,0 +1,38 @@
+# Real builds of the public Cloud AI 100 SDK through the golden flow. About an hour, so it runs only when asked
+# or when this demo changes.
+name: Cloud AI 100 golden flow
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["examples/cloud-ai-100/**", ".github/workflows/cloud-ai-100.yml"]
+permissions:
+  contents: read
+jobs:
+  golden:
+    name: Ubuntu ${{ matrix.ubuntu }}
+    runs-on: ubuntu-${{ matrix.ubuntu }}
+    timeout-minutes: 180
+    strategy:
+      fail-fast: false
+      matrix:
+        ubuntu: ["22.04", "24.04"]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update -q && sudo apt-get install -yq build-essential libudev-dev libpci-dev
+      - run: pip install .
+      - name: Each open pull request on top of golden
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          python examples/cloud-ai-100/replay.py run --os ${{ matrix.ubuntu }} --work work
+          --out results-${{ matrix.ubuntu }}.json --date "$(date -u +%F)"
+          --run-url ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: golden-${{ matrix.ubuntu }}
+          path: |
+            results-${{ matrix.ubuntu }}.json
+            work/state/releases/

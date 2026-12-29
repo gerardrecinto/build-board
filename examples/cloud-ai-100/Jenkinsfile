@@ -1,0 +1,20 @@
+// The same run on Jenkins. Needs a Linux agent with git, python3 with venv, cmake 3.24+, g++, libudev-dev and libpci-dev.
+pipeline {
+  agent any
+  options {
+    disableConcurrentBuilds()
+    timeout(time: 3, unit: 'HOURS')
+  }
+  parameters { string(name: 'UBUNTU', defaultValue: '22.04', description: 'Ubuntu version of the agent, used as a label on the result') }
+  stages {
+    stage('Golden flow') {
+      steps {
+        sh '''
+          rm -rf venv work && python3 -m venv venv && venv/bin/pip install -q .
+          venv/bin/python examples/cloud-ai-100/replay.py run --os "$UBUNTU" --work work --out "results-$UBUNTU.json" --run-url "$BUILD_URL" --date "$(date -u +%F)"
+        '''
+      }
+    }
+  }
+  post { always { archiveArtifacts artifacts: 'results-*.json, work/state/releases/**', allowEmptyArchive: true } }
+}
