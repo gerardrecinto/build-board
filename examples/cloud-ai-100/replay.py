@@ -127,10 +127,10 @@ def render(results: list[dict]) -> str:
         pulls = {f"PR{p['number']}": p for p in r["pulls"]}
         rows = "".join(
             f'<tr><td><a href="{escape(p["url"])}">#{p["number"]}</a></td><td>{escape(p["title"])}</td><td>{escape(p["state"])}</td>'
-            f'<td><a href="{URL}/pull/{p["number"]}/commits/{p["head"]}">{escape(p["head"][:10])}</a></td><td><b>{escape(o["status"])}</b> {escape(o["detail"])}</td></tr>'
+            f'<td><a href="{URL}/pull/{p["number"]}/commits/{p["head"]}">{escape(p["head"][:10])}</a></td><td><b>{"test passed, in golden" if o["status"] == "shipped" else "check-in rejected"}</b> {escape(o["detail"])}</td></tr>'
             for o in r["outcomes"] for p in [pulls[o["id"]]])
         names = {g["version"]: f"G{i}" for i, g in enumerate(r["releases"])}
-        moves = "".join(f"<li>{names[o['tested_on']]} + #{o['id'][2:]}: {'passed, golden is now ' if o['status'] == 'shipped' else 'rejected, golden stays '}{names[o['golden']]}</li>" for o in r["outcomes"])
+        moves = "".join(f"<li>{names[o['tested_on']]} + #{o['id'][2:]}: {'test passed, the new golden is ' if o['status'] == 'shipped' else 'test failed, check-in rejected, golden stays '}{names[o['golden']]}</li>" for o in r["outcomes"])
         deps = ", ".join(f'<a href="{escape(url)}">{escape(name)}</a> {escape(tag)}' for name, url, tag in r["dependencies"])
         golden = "".join(f"<tr><td>G{i}</td><td>{link(g['commit'])}</td><td>{escape(', '.join(g['added']) or 'start')}</td></tr>" for i, g in enumerate(r["releases"]))
         broken = f'<p><b>main does not build on this OS:</b> <code>{escape(r["base_error"])}</code><br>Golden starts from #{BUILD_FIX}, the build fix.</p>' if r["base_error"] else ""
@@ -143,7 +143,7 @@ def render(results: list[dict]) -> str:
 .t{{overflow-x:auto;padding:6px 14px}}table{{border-collapse:collapse;width:100%}}th,td{{text-align:left;padding:.5rem .6rem;border-bottom:1px solid var(--line);vertical-align:top}}</style></head><body>
 <nav class="top"><div class="wrap"><a class="logo" href="../"><i></i>build-board</a></div></nav>
 <section class="wrap"><h1>Golden flow on the Cloud AI 100 SDK</h1>
-<p class="lead">Open pull requests on <a href="{URL}">Qualcomm's public SDK</a>, each built on top of the last golden commit. A pass becomes the new golden. A failure is rejected and golden stays. <a href="https://github.com/gerardrecinto/build-board/tree/main/examples/cloud-ai-100">Source</a></p>
+<p class="lead">Open pull requests on <a href="{URL}">Qualcomm's public SDK</a>, each built on top of the last golden commit. G + PR1 is tested. If it passes, it becomes the new golden and goes into the release branch of this demo. If it fails, the check-in is rejected and golden stays. <a href="https://github.com/gerardrecinto/build-board/tree/main/examples/cloud-ai-100">Source</a></p>
 <p><b>Real:</b> the commits, the compile and the tool start check. <b>Not here:</b> no accelerator card, no inference. The <a href="cards/">card tests are a simulation</a> on a toy SDK, starting from <a href="train/">this release</a>.
 My own demo, not a Qualcomm pipeline. Nothing upstream is changed.</p></section>{''.join(blocks)}</body></html>
 """

@@ -1,0 +1,176 @@
+{
+  "os": "22.04",
+  "base": "c9479bedd44a1fdca6833462b2a3e20836390e9c",
+  "base_error": "",
+  "pulls": [
+    {
+      "number": 19,
+      "title": "Build on Ubuntu 24.04, and build every PR",
+      "state": "open, not merged",
+      "head": "4afc3375959ec2ee6ae123f71e8e1818adf0ff7e",
+      "url": "https://github.com/qualcomm/software-kit-for-qualcomm-cloud-ai-100/pull/19"
+    },
+    {
+      "number": 11,
+      "title": "Fix crash on --aic-device-id and --program-qpc",
+      "state": "open, not merged",
+      "head": "e15070b4584f1e516c0928a01e7604b851173202",
+      "url": "https://github.com/qualcomm/software-kit-for-qualcomm-cloud-ai-100/pull/11"
+    },
+    {
+      "number": 13,
+      "title": "Return non-zero on unknown options and missing config",
+      "state": "open, not merged",
+      "head": "74fb2582d525f723e2e8bf55c999c86b1ccecfc0",
+      "url": "https://github.com/qualcomm/software-kit-for-qualcomm-cloud-ai-100/pull/13"
+    },
+    {
+      "number": 15,
+      "title": "Report a failure on any card, not only the last one",
+      "state": "open, not merged",
+      "head": "41e6beb602e71b5a9949398af8ce5f50097fbf1b",
+      "url": "https://github.com/qualcomm/software-kit-for-qualcomm-cloud-ai-100/pull/15"
+    },
+    {
+      "number": 17,
+      "title": "Stop bootstrap.sh when cmake fails, fix two first-run docs",
+      "state": "open, not merged",
+      "head": "348fe33c23fe945ad63df91ba60577f3fa69a8d2",
+      "url": "https://github.com/qualcomm/software-kit-for-qualcomm-cloud-ai-100/pull/17"
+    }
+  ],
+  "outcomes": [
+    {
+      "id": "PR19",
+      "status": "shipped",
+      "detail": "",
+      "tested_on": "0001-78d02801",
+      "golden": "0002-f4eb44e0"
+    },
+    {
+      "id": "PR11",
+      "status": "shipped",
+      "detail": "",
+      "tested_on": "0002-f4eb44e0",
+      "golden": "0003-45611c2c"
+    },
+    {
+      "id": "PR13",
+      "status": "shipped",
+      "detail": "",
+      "tested_on": "0003-45611c2c",
+      "golden": "0004-d609718b"
+    },
+    {
+      "id": "PR15",
+      "status": "shipped",
+      "detail": "",
+      "tested_on": "0004-d609718b",
+      "golden": "0005-cadd1bbd"
+    },
+    {
+      "id": "PR17",
+      "status": "shipped",
+      "detail": "",
+      "tested_on": "0005-cadd1bbd",
+      "golden": "0006-8d26d03e"
+    }
+  ],
+  "dependencies": [
+    [
+      "elfio",
+      "https://github.com/serge1/ELFIO",
+      "Release_3.10"
+    ],
+    [
+      "flatbuffers",
+      "https://github.com/google/flatbuffers",
+      "v2.0.8"
+    ],
+    [
+      "flatcc",
+      "https://github.com/dvidelabs/flatcc",
+      "v0.6.1"
+    ],
+    [
+      "ftxui",
+      "https://github.com/ArthurSonzogni/ftxui",
+      "v3.0.0"
+    ],
+    [
+      "googletest",
+      "https://github.com/google/googletest",
+      "release-1.12.0"
+    ],
+    [
+      "json",
+      "https://github.com/nlohmann/json",
+      "v3.11.2"
+    ],
+    [
+      "protobuf",
+      "https://github.com/protocolbuffers/protobuf",
+      "v3.11.4"
+    ],
+    [
+      "qpcpp",
+      "https://github.com/QuantumLeaps/qpcpp",
+      "v6.9.3"
+    ],
+    [
+      "spdlog",
+      "https://github.com/gabime/spdlog",
+      "v1.10.0"
+    ]
+  ],
+  "releases": [
+    {
+      "version": "0001-78d02801",
+      "commit": "c9479bedd44a1fdca6833462b2a3e20836390e9c",
+      "added": [],
+      "baseline": ""
+    },
+    {
+      "version": "0002-f4eb44e0",
+      "commit": "3d3d83782d772e12cceb89669b66e0395e666721",
+      "added": [
+        "PR19"
+      ],
+      "baseline": "0001-78d02801"
+    },
+    {
+      "version": "0003-45611c2c",
+      "commit": "c2d43aad76bef71f7bfa0fc1b299f1c9040653ea",
+      "added": [
+        "PR11"
+      ],
+      "baseline": "0002-f4eb44e0"
+    },
+    {
+      "version": "0004-d609718b",
+      "commit": "caaa7645206ab69f52f19d411c03a0c91e8b2db4",
+      "added": [
+        "PR13"
+      ],
+      "baseline": "0003-45611c2c"
+    },
+    {
+      "version": "0005-cadd1bbd",
+      "commit": "ae8e7e8a9ed2b2536a52c139c82078c4345ba954",
+      "added": [
+        "PR15"
+      ],
+      "baseline": "0004-d609718b"
+    },
+    {
+      "version": "0006-8d26d03e",
+      "commit": "1cea5ea6ae1121784acc89f5ce1d519243272650",
+      "added": [
+        "PR17"
+      ],
+      "baseline": "0005-cadd1bbd"
+    }
+  ],
+  "run_url": "https://github.com/gerardrecinto/build-board/actions/runs/52481872736",
+  "date": "2026-12-29"
+}
