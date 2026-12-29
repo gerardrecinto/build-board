@@ -63,3 +63,12 @@ def test_the_page_shows_review_status_and_says_what_is_simulated(tmp_path):
     r = replay.replay(tmp_path, pulls, "22.04", build, base)
     page = replay.render([r])
     assert "open, not merged" in page and "no accelerator card" in page and "not a Qualcomm pipeline" in page
+
+
+def test_a_pull_request_that_cannot_be_tested_is_not_called_passed(tmp_path):
+    base, pulls, build = make(tmp_path, [], [(28, "a"), (30, "b")])
+    r = replay.replay(tmp_path, pulls, "24.04", build, base)
+    r["sdk"] = "cloud-ai-sdk"
+    page = replay.render([r])
+    assert page.count("test passed, in golden") == 1 and page.count("in golden, not tested here") == 1
+    assert "github.com/qualcomm/cloud-ai-sdk/pull/30/commits" in page

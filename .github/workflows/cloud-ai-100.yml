@@ -1,15 +1,44 @@
-# Real builds of the public Cloud AI 100 SDK through the golden flow. About an hour, so it runs only when asked
+# Qualcomm's two public Cloud AI repositories through the golden flow. The SDK builds take about an hour, so it runs only when asked
 # or when this demo changes.
 name: Cloud AI 100 golden flow
 on:
   workflow_dispatch:
+    inputs:
+      only_tools:
+        description: Skip the hour of SDK builds and run qualcomm/cloud-ai-sdk alone
+        type: boolean
+        default: false
   pull_request:
     paths: ["examples/cloud-ai-100/**", ".github/workflows/cloud-ai-100.yml"]
 permissions:
   contents: read
 jobs:
+  tools:
+    name: cloud-ai-sdk
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install . pytest pandas
+      - name: Each open pull request on top of golden
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          python examples/cloud-ai-100/replay.py run --sdk cloud-ai-sdk --os 24.04 --work work
+          --out results-cloud-ai-sdk.json --date "$(date -u +%F)"
+          --run-url ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: golden-cloud-ai-sdk
+          path: |
+            results-cloud-ai-sdk.json
+            work/state/releases/
   golden:
     name: Ubuntu ${{ matrix.ubuntu }}
+    if: ${{ !inputs.only_tools }}
     runs-on: ubuntu-${{ matrix.ubuntu }}
     timeout-minutes: 180
     strategy:

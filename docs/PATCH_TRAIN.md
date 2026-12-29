@@ -292,11 +292,13 @@ build-board train run train.json --state state --new 'refs/pull/*/head' --in-ord
 
 ## On a real SDK
 
-[`examples/cloud-ai-100`](../examples/cloud-ai-100) runs open pull requests of Qualcomm's public Cloud AI 100 SDK through the same flow, one run each, with real commits and real builds. It is my own demo, not a Qualcomm pipeline, and it changes nothing upstream. On Linux with cmake 3.24+, g++, libudev-dev and libpci-dev, about an hour:
+[`examples/cloud-ai-100`](../examples/cloud-ai-100) runs open pull requests of Qualcomm's public [Cloud AI 100 SDK](https://github.com/qualcomm/software-kit-for-qualcomm-cloud-ai-100) and [cloud-ai-sdk](https://github.com/qualcomm/cloud-ai-sdk) through the same flow, one run each, with real commits. The first is compiled in full. The second is Python tools, so its tests run instead. It is my own demo, not a Qualcomm pipeline, and it changes nothing upstream. The compile needs Linux with cmake 3.24+, g++, libudev-dev and libpci-dev, and about an hour. The tools need only git and Python:
 
 ```
+pip install . pytest pandas
+python examples/cloud-ai-100/replay.py run --sdk cloud-ai-sdk --os 24.04 --work w2 --out results-cloud-ai-sdk.json
 python examples/cloud-ai-100/replay.py run --os 24.04 --work work --out results-24.04.json
-python examples/cloud-ai-100/replay.py page results-24.04.json --out page
+python examples/cloud-ai-100/replay.py page results-cloud-ai-sdk.json results-24.04.json --out page
 ```
 
-The build and a tool start check are real. No accelerator card is involved. GitHub Actions runs it in `cloud-ai-100.yml`. The Jenkinsfile beside it runs the same script and has not been run on a server yet.
+The build, the tool start check and the Python tests are real. No accelerator card is involved, and the C++ sample in cloud-ai-sdk is merged but not compiled, since it needs Qualcomm's SDK headers. GitHub Actions runs it in `cloud-ai-100.yml`. The Jenkinsfile beside it runs the same script and has not been run on a server yet.

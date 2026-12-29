@@ -1,10 +1,11 @@
 #!/usr/bin/env python3
-"""Run open pull requests of Qualcomm's public Cloud AI 100 SDK through the golden flow, and draw the result.
+"""Run open pull requests of Qualcomm's two public Cloud AI repositories through the golden flow, and draw the result.
 
     replay.py run --os 24.04 --work w --out results-24.04.json    # real clone, real builds, Linux, about an hour
+    replay.py run --sdk cloud-ai-sdk --os 24.04 --work w2 --out results-cloud-ai-sdk.json    # needs pandas, a few minutes
     replay.py page results-*.json --out site_dir                  # one static page
 
-This is my own demo on a public repository. It is not a Qualcomm pipeline and it changes nothing upstream.
+This is my own demo on public repositories. It is not a Qualcomm pipeline and it changes nothing upstream.
 """
 
 from __future__ import annotations
@@ -22,9 +23,14 @@ from pathlib import Path
 from build_board import train
 from build_board._theme import CSS
 
-REPO = "qualcomm/software-kit-for-qualcomm-cloud-ai-100"
-URL = f"https://github.com/{REPO}"
-QUEUE = [19, 11, 13, 15, 17]
+# not_run: pull requests the check merges but cannot exercise, with the reason shown on the page
+SDKS = {
+    "cloud-ai-100": {"repo": "qualcomm/software-kit-for-qualcomm-cloud-ai-100", "name": "Cloud AI 100 SDK", "queue": [19, 11, 13, 15, 17],
+                     "build": "build.sh", "check": "a full compile, then the tools start", "not_run": {}},
+    "cloud-ai-sdk": {"repo": "qualcomm/cloud-ai-sdk", "name": "Cloud AI SDK, tools and samples", "queue": [28, 30, 32],
+                     "build": "check-cloud-ai-sdk.sh", "check": "the Python tools compile and every test in utils passes",
+                     "not_run": {30: "C++ sample, needs Qualcomm's SDK headers, so it was merged and not compiled"}},
+}
 BUILD_FIX = 19
 HERE = Path(__file__).resolve().parent
 
@@ -33,11 +39,11 @@ def git(repo: Path, *args: str) -> str:
     return subprocess.run(["git", *args], cwd=repo, check=True, capture_output=True, text=True).stdout.strip()
 
 
-def pull(number: int) -> dict:
+def pull(repo: str, number: int) -> dict:
     headers = {"Accept": "application/vnd.github+json", "User-Agent": "build-board"}
     if os.environ.get("GH_TOKEN"):
         headers["Authorization"] = f"Bearer {os.environ['GH_TOKEN']}"
-    req = urllib.request.Request(f"https://api.github.com/repos/{REPO}/pulls/{number}", headers=headers)
+    req = urllib.request.Request(f"https://api.github.com/repos/{repo}/pulls/{number}", headers=headers)
     with urllib.request.urlopen(req, timeout=30) as r:
         d = json.load(r)
     state = "merged" if d.get("merged_at") else "open, not merged" if d["state"] == "open" else "closed, not merged"
@@ -100,16 +106,18 @@ def replay(work: Path, pulls: list[dict], os_name: str, build: list[str], base: 
 
 
 def run(a: argparse.Namespace) -> int:
+    conf = SDKS[a.sdk]
     work = Path(a.work).resolve()
     work.mkdir(parents=True, exist_ok=True)
     sdk = work / "sdk"
     if not sdk.exists():
-        subprocess.run(["git", "clone", "-q", URL, str(sdk)], check=True)
-    pulls = [pull(n) for n in QUEUE]
+        subprocess.run(["git", "clone", "-q", f"https://github.com/{conf['repo']}", str(sdk)], check=True)
+    pulls = [pull(conf["repo"], n) for n in conf["queue"]]
     git(sdk, "fetch", "-q", "origin", "main", *(f"pull/{p['number']}/head" for p in pulls))
     base = git(sdk, "rev-parse", "origin/main")
     git(sdk, "checkout", "-q", "--detach", base)
-    result = replay(work, pulls, a.os, ["bash", str(HERE / "build.sh")], base)
+    result = replay(work, pulls, a.os, ["bash", str(HERE / conf["build"])], base)
+    result["sdk"] = a.sdk
     result["run_url"] = a.run_url
     result["date"] = a.date
     Path(a.out).write_text(json.dumps(result, indent=2) + "\n")
@@ -122,29 +130,40 @@ def link(sha: str) -> str:
 
 
 def render(results: list[dict]) -> str:
+    repos = " and ".join(f'<a href="https://github.com/{c["repo"]}">{c["repo"].split("/")[1]}</a>' for c in SDKS.values())
     blocks = []
-    for r in sorted(results, key=lambda r: r["os"]):
+    for r in sorted(results, key=lambda r: (r.get("sdk", "cloud-ai-100"), r["os"])):
+        conf = SDKS[r.get("sdk", "cloud-ai-100")]
+        url = f"https://github.com/{conf['repo']}"
+
+        def verdict(o: dict) -> str:
+            why = conf["not_run"].get(int(o["id"][2:]))
+            if o["status"] != "shipped":
+                return f"<b>check-in rejected</b> {escape(o['detail'])}"
+            return f"<b>in golden, not tested here</b> {escape(why)}" if why else f"<b>test passed, in golden</b> {escape(o['detail'])}"
+
         pulls = {f"PR{p['number']}": p for p in r["pulls"]}
         rows = "".join(
             f'<tr><td><a href="{escape(p["url"])}">#{p["number"]}</a></td><td>{escape(p["title"])}</td><td>{escape(p["state"])}</td>'
-            f'<td><a href="{URL}/pull/{p["number"]}/commits/{p["head"]}">{escape(p["head"][:10])}</a></td><td><b>{"test passed, in golden" if o["status"] == "shipped" else "check-in rejected"}</b> {escape(o["detail"])}</td></tr>'
+            f'<td><a href="{url}/pull/{p["number"]}/commits/{p["head"]}">{escape(p["head"][:10])}</a></td><td>{verdict(o)}</td></tr>'
             for o in r["outcomes"] for p in [pulls[o["id"]]])
         names = {g["version"]: f"G{i}" for i, g in enumerate(r["releases"])}
-        moves = "".join(f"<li>{names[o['tested_on']]} + #{o['id'][2:]}: {'test passed, the new golden is ' if o['status'] == 'shipped' else 'test failed, check-in rejected, golden stays '}{names[o['golden']]}</li>" for o in r["outcomes"])
-        deps = ", ".join(f'<a href="{escape(url)}">{escape(name)}</a> {escape(tag)}' for name, url, tag in r["dependencies"])
+        moves = "".join(f"<li>{names[o['tested_on']]} + #{o['id'][2:]}: {('merged, not tested here' if int(o['id'][2:]) in conf['not_run'] else 'test passed') + ', the new golden is ' if o['status'] == 'shipped' else 'test failed, check-in rejected, golden stays '}{names[o['golden']]}</li>" for o in r["outcomes"])
+        deps = ", ".join(f'<a href="{escape(src)}">{escape(name)}</a> {escape(tag)}' for name, src, tag in r["dependencies"])
+        built = f"<p>Built from source with it: {deps}.</p>" if deps else ""
         golden = "".join(f"<tr><td>G{i}</td><td>{link(g['commit'])}</td><td>{escape(', '.join(g['added']) or 'start')}</td></tr>" for i, g in enumerate(r["releases"]))
         broken = f'<p><b>main does not build on this OS:</b> <code>{escape(r["base_error"])}</code><br>Golden starts from #{BUILD_FIX}, the build fix.</p>' if r["base_error"] else ""
         ran = f'<a href="{escape(r["run_url"])}">CI run and release files</a> (GitHub keeps the files 90 days). ' if r.get("run_url") else ""
-        blocks.append(f'<section class="wrap"><h2>Ubuntu {escape(r["os"])}</h2><p>{ran}Run on {escape(r.get("date", ""))}. main was <a href="{URL}/tree/{r["base"]}">{r["base"][:10]}</a>.</p>{broken}'
+        blocks.append(f'<section class="wrap"><h2>{escape(conf["name"])}, Ubuntu {escape(r["os"])}</h2><p>From <a href="{url}">{conf["repo"]}</a>. The test: {escape(conf["check"])}. {ran}Run on {escape(r.get("date", ""))}. main was <a href="{url}/tree/{r["base"]}">{r["base"][:10]}</a>.</p>{broken}'
                       f'<div class="card t"><table><tr><th>PR</th><th>Change</th><th>Upstream</th><th>Head</th><th>In this demo</th></tr>{rows}</table></div>'
-                      f'<h3>Golden history</h3><ul>{moves}</ul><div class="card t"><table><tr><th>Golden</th><th>Commit</th><th>Added</th></tr>{golden}</table></div><p>Built from source with it: {deps}.</p></section>')
+                      f'<h3>Golden history</h3><ul>{moves}</ul><div class="card t"><table><tr><th>Golden</th><th>Commit</th><th>Added</th></tr>{golden}</table></div>{built}</section>')
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Golden flow on the Cloud AI 100 SDK</title><style>{CSS}
+<title>Golden flow on Qualcomm's Cloud AI repositories</title><style>{CSS}
 .t{{overflow-x:auto;padding:6px 14px}}table{{border-collapse:collapse;width:100%}}th,td{{text-align:left;padding:.5rem .6rem;border-bottom:1px solid var(--line);vertical-align:top}}</style></head><body>
 <nav class="top"><div class="wrap"><a class="logo" href="../"><i></i>build-board</a></div></nav>
-<section class="wrap"><h1>Golden flow on the Cloud AI 100 SDK</h1>
-<p class="lead">Open pull requests on <a href="{URL}">Qualcomm's public SDK</a>, each built on top of the last golden commit. G + PR1 is tested. If it passes, it becomes the new golden and goes into the release branch of this demo. If it fails, the check-in is rejected and golden stays. <a href="https://github.com/gerardrecinto/build-board/tree/main/examples/cloud-ai-100">Source</a></p>
-<p><b>Real:</b> the commits, the compile and the tool start check. <b>Not here:</b> no accelerator card, no inference. The <a href="cards/">card tests are a simulation</a> on a toy SDK, starting from <a href="train/">this release</a>.
+<section class="wrap"><h1>Golden flow on Qualcomm's Cloud AI repositories</h1>
+<p class="lead">Open pull requests on Qualcomm's public {repos}, each tested on top of the last golden commit. G + PR1 is the candidate. If it passes, it becomes the new golden and goes into the release branch of this demo. If it fails, the check-in is rejected and golden stays. <a href="https://github.com/gerardrecinto/build-board/tree/main/examples/cloud-ai-100">Source</a></p>
+<p><b>Real:</b> the commits and the test named in each section. <b>Not here:</b> no accelerator card, no inference. The <a href="cards/">card tests are a simulation</a> on a toy SDK, starting from <a href="train/">this release</a>.
 My own demo, not a Qualcomm pipeline. Nothing upstream is changed.</p></section>{''.join(blocks)}</body></html>
 """
 
@@ -153,6 +172,7 @@ def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     sub = ap.add_subparsers(dest="cmd", required=True)
     r = sub.add_parser("run")
+    r.add_argument("--sdk", choices=SDKS, default="cloud-ai-100")
     r.add_argument("--os", required=True)
     r.add_argument("--work", required=True)
     r.add_argument("--out", required=True)
