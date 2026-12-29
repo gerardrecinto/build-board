@@ -45,7 +45,10 @@ def test_a_bad_pull_request_is_rejected_and_golden_moves_past_it(tmp_path):
     base, pulls, build = make(tmp_path, [], [(19, "a"), (11, "broken"), (13, "b")])
     r = replay.replay(tmp_path, pulls, "22.04", build, base)
     assert [o["status"] for o in r["outcomes"]] == ["shipped", "rejected", "shipped"]
-    assert r["base_error"] == "" and r["releases"][-1]["added"] == ["PR19", "PR13"]
+    assert r["base_error"] == "" and [g["added"] for g in r["releases"]] == [[], ["PR19"], ["PR13"]]
+    ok, bad, last = r["outcomes"]
+    assert bad["tested_on"] == ok["golden"] == bad["golden"] == last["tested_on"]
+    assert git(tmp_path / "sdk", "rev-parse", "golden") == r["releases"][-1]["commit"]
 
 
 def test_when_main_does_not_build_golden_starts_from_the_build_fix(tmp_path):
