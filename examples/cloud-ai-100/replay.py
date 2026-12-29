@@ -68,15 +68,15 @@ def releases(state: Path) -> list[dict]:
     return out
 
 
-def replay(work: Path, pulls: list[dict], os_name: str, build: list[str], base: str) -> dict:
+def replay(work: Path, pulls: list[dict], os_name: str, build: list[str], base: str, sdk: str = "cloud-ai-100") -> dict:
     """base is a commit of work/sdk. If it does not build, golden starts from the build fix instead, and that is recorded."""
-    cfg = {"sdk": "cloud-ai-100", "build": build, "timeout_s": 3600,
+    cfg = {"sdk": sdk, "build": build, "timeout_s": 3600,
            "repos": {"sdk": {"path": "sdk", "base": "start", "deps": []}},
            "patches": [{"id": f"PR{p['number']}", "repo": "sdk", "ref": p["head"]} for p in pulls]}
     manifest = work / "train.json"
     manifest.write_text(json.dumps(cfg, indent=2))
     state = work / "state"
-    result = {"os": os_name, "base": base, "base_error": "", "pulls": pulls, "outcomes": []}
+    result = {"sdk": sdk, "os": os_name, "base": base, "base_error": "", "pulls": pulls, "outcomes": []}
 
     def go(ids: list[str]) -> train.Report:
         c = train.only(train.load(str(manifest)), ids)
@@ -116,8 +116,7 @@ def run(a: argparse.Namespace) -> int:
     git(sdk, "fetch", "-q", "origin", "main", *(f"pull/{p['number']}/head" for p in pulls))
     base = git(sdk, "rev-parse", "origin/main")
     git(sdk, "checkout", "-q", "--detach", base)
-    result = replay(work, pulls, a.os, ["bash", str(HERE / conf["build"])], base)
-    result["sdk"] = a.sdk
+    result = replay(work, pulls, a.os, ["bash", str(HERE / conf["build"])], base, a.sdk)
     result["run_url"] = a.run_url
     result["date"] = a.date
     Path(a.out).write_text(json.dumps(result, indent=2) + "\n")
