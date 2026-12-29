@@ -25,9 +25,9 @@ from build_board._theme import CSS
 
 # not_run: pull requests the check merges but cannot exercise, with the reason shown on the page
 SDKS = {
-    "cloud-ai-100": {"repo": "qualcomm/software-kit-for-qualcomm-cloud-ai-100", "name": "Cloud AI 100 SDK", "queue": [19, 11, 13, 15, 17],
+    "cloud-ai-100": {"repo": "qualcomm/software-kit-for-qualcomm-cloud-ai-100", "name": "Cloud AI 100 SDK", "short": "Cloud AI 100 SDK", "queue": [19, 11, 13, 15, 17],
                      "build": "build.sh", "check": "a full compile, then the tools start", "not_run": {}},
-    "cloud-ai-sdk": {"repo": "qualcomm/cloud-ai-sdk", "name": "Cloud AI SDK, tools and samples", "queue": [28, 30, 32],
+    "cloud-ai-sdk": {"repo": "qualcomm/cloud-ai-sdk", "name": "Cloud AI SDK, tools and samples", "short": "cloud-ai-sdk", "queue": [28, 30, 32],
                      "build": "check-cloud-ai-sdk.sh", "check": "the Python tools compile and every test in utils passes",
                      "not_run": {30: "C++ sample, needs Qualcomm's SDK headers, so it was merged and not compiled"}},
 }
@@ -128,10 +128,33 @@ def link(sha: str) -> str:
     return f"<code>{escape(sha[:10])}</code>"
 
 
+def player(results: list[dict]) -> tuple[str, str]:
+    """The animation and its script: recorded steps as data for flow.js. Hidden without JavaScript, the tables say the same."""
+    runs = []
+    for r in results:
+        conf, at = SDKS[r.get("sdk", "cloud-ai-100")], {g["version"]: i for i, g in enumerate(r["releases"])}
+        titles = {f"PR{p['number']}": p["title"] for p in r["pulls"]}
+        fix = f"#{BUILD_FIX}" if r["base_error"] else ""
+        runs.append({"os": r["os"], "broken": bool(r["base_error"]), "fix": fix, "queue": [f"#{p['number']}" for p in r["pulls"]],
+                     "golden": [", ".join(a.replace("PR", "+ #") for a in g["added"]) or fix or "main" for g in r["releases"]],
+                     "steps": [{"id": "#" + o["id"][2:], "title": titles[o["id"]], "on": at[o["tested_on"]], "to": at[o["golden"]],
+                                "kind": "no" if o["status"] != "shipped" else "un" if int(o["id"][2:]) in conf["not_run"] else "ok"} for o in r["outcomes"]]})
+    chips = "".join(f'<button class="chip" aria-pressed="false">{escape(conf["short"])}, {escape(r["os"])}</button>' for r in results for conf in [SDKS[r.get("sdk", "cloud-ai-100")]])
+    data = json.dumps(runs).replace("<", "\\u003c")
+    return f"""<section class="wrap" style="padding-top:0"><div class="card fx" id="fx" hidden>
+<div class="fxh"><div class="chips" role="group" aria-label="Recorded run">{chips}</div><span class="sp"></span><button class="ib" id="pause" aria-label="Pause">&#10074;&#10074;</button><button class="ib" id="again" aria-label="Replay">&#8635;</button></div>
+<div class="fxs"><svg class="beams" aria-hidden="true"><defs><linearGradient id="beam" gradientUnits="userSpaceOnUse" x1="0" x2="900"><stop stop-color="#8b5cf6"/><stop offset=".5" stop-color="#06b6d4"/><stop offset="1" stop-color="#10b981"/></linearGradient></defs></svg>
+<div aria-hidden="true"><span class="cap">Open pull requests</span><div class="q"></div><ul class="log"></ul></div>
+<div class="fxb" aria-hidden="true"><div class="scan"></div><span class="cap">Staging</span><div class="slots"><b class="tok off" id="left"></b><i>+</i><b class="tok off" id="right"></b></div><div class="meter"><i></i></div><p class="say"></p></div>
+<div class="fxg"><span class="cap">Golden, on the release branch</span><ol class="gl"></ol></div></div>
+<p class="fxn">A replay of the recorded CI runs, sped up. Click a golden to replay the step that made it. The tables below have the commits.</p></div></section>""", f"""<script type="application/json" id="runs">{data}</script><script>{(HERE / "flow.js").read_text(encoding="utf-8")}</script>"""
+
+
 def render(results: list[dict]) -> str:
+    results = sorted(results, key=lambda r: (r.get("sdk", "cloud-ai-100"), r["os"]))
     repos = " and ".join(f'<a href="https://github.com/{c["repo"]}">{c["repo"].split("/")[1]}</a>' for c in SDKS.values())
     blocks = []
-    for r in sorted(results, key=lambda r: (r.get("sdk", "cloud-ai-100"), r["os"])):
+    for r in results:
         conf = SDKS[r.get("sdk", "cloud-ai-100")]
         url = f"https://github.com/{conf['repo']}"
 
@@ -153,17 +176,19 @@ def render(results: list[dict]) -> str:
         golden = "".join(f"<tr><td>G{i}</td><td>{link(g['commit'])}</td><td>{escape(', '.join(g['added']) or 'start')}</td></tr>" for i, g in enumerate(r["releases"]))
         broken = f'<p><b>main does not build on this OS:</b> <code>{escape(r["base_error"])}</code><br>Golden starts from #{BUILD_FIX}, the build fix.</p>' if r["base_error"] else ""
         ran = f'<a href="{escape(r["run_url"])}">CI run and release files</a> (GitHub keeps the files 90 days). ' if r.get("run_url") else ""
-        blocks.append(f'<section class="wrap"><h2>{escape(conf["name"])}, Ubuntu {escape(r["os"])}</h2><p>From <a href="{url}">{conf["repo"]}</a>. The test: {escape(conf["check"])}. {ran}Run on {escape(r.get("date", ""))}. main was <a href="{url}/tree/{r["base"]}">{r["base"][:10]}</a>.</p>{broken}'
+        blocks.append(f'<section class="wrap run"><h2>{escape(conf["name"])}, Ubuntu {escape(r["os"])}</h2><p>From <a href="{url}">{conf["repo"]}</a>. The test: {escape(conf["check"])}. {ran}Run on {escape(r.get("date", ""))}. main was <a href="{url}/tree/{r["base"]}">{r["base"][:10]}</a>.</p>{broken}'
                       f'<div class="card t"><table><tr><th>PR</th><th>Change</th><th>Upstream</th><th>Head</th><th>In this demo</th></tr>{rows}</table></div>'
                       f'<h3>Golden history</h3><ul>{moves}</ul><div class="card t"><table><tr><th>Golden</th><th>Commit</th><th>Added</th></tr>{golden}</table></div>{built}</section>')
+    stage, script = player(results)
     return f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Golden flow on Qualcomm's Cloud AI repositories</title><style>{CSS}
+<title>Golden flow on Qualcomm's Cloud AI repositories</title><style>{CSS}{(HERE / "flow.css").read_text(encoding="utf-8")}
 .t{{overflow-x:auto;padding:6px 14px}}table{{border-collapse:collapse;width:100%}}th,td{{text-align:left;padding:.5rem .6rem;border-bottom:1px solid var(--line);vertical-align:top}}</style></head><body>
+<div class="bgfx" aria-hidden="true"></div><div class="progress" aria-hidden="true"></div>
 <nav class="top"><div class="wrap"><a class="logo" href="../"><i></i>build-board</a></div></nav>
-<section class="wrap"><h1>Golden flow on Qualcomm's Cloud AI repositories</h1>
+<section class="wrap"><h1>Golden flow on <em>Qualcomm's Cloud AI</em> repositories</h1>
 <p class="lead">Open pull requests on Qualcomm's public {repos}, each tested on top of the last golden commit. G + PR1 is the candidate. If it passes, it becomes the new golden and goes into the release branch of this demo. If it fails, the check-in is rejected and golden stays. <a href="https://github.com/gerardrecinto/build-board/tree/main/examples/cloud-ai-100">Source</a></p>
 <p><b>Real:</b> the commits and the test named in each section. <b>Not here:</b> no accelerator card, no inference. The <a href="cards/">card tests are a simulation</a> on a toy SDK, starting from <a href="train/">this release</a>.
-My own demo, not a Qualcomm pipeline. Nothing upstream is changed.</p></section>{''.join(blocks)}</body></html>
+My own demo, not a Qualcomm pipeline. Nothing upstream is changed.</p></section>{stage}{''.join(blocks)}{script}</body></html>
 """
 
 
