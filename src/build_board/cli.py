@@ -236,6 +236,9 @@ def main(argv: list[str] | None = None) -> int:
             f.write(report.render(board, args.title))
         print(f"wrote {path}")
         return 0
+    except KeyboardInterrupt:
+        print("stopped. It is safe to run the same command again", file=sys.stderr)
+        return 130
     except (graph.GraphError, KeyError, OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2

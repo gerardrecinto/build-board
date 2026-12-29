@@ -441,3 +441,16 @@ def test_one_run_per_patch_moves_golden_only_on_a_pass(tmp_path, capsys):
     assert still == g1 and g2["baseline"] == g1["version"]
     assert g2["pins"]["lib"] == g1["pins"]["lib"]  # PR3 was built on the lib that has PR1 in it
     assert run("PR9")[0] == 2 and "no patch PR9" in capsys.readouterr().err
+
+
+def test_ctrl_c_ends_without_a_traceback(tmp_path, monkeypatch, capsys):
+    m, state = make(tmp_path, {"lib": ([], [])}, [("A", "lib", "x")])
+
+    def stop(*a):
+        raise KeyboardInterrupt
+
+    monkeypatch.setattr(train.Builder, "evaluate", stop)
+    assert main(["train", "run", m, "--state", state]) == 130
+    assert "safe to run the same command again" in capsys.readouterr().err
+    monkeypatch.undo()
+    assert statuses(train.run(train.load(m), state)) == {"A": "shipped"}
