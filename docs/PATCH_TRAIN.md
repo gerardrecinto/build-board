@@ -115,6 +115,14 @@ The commits for the merged patches are stored in your repos under `refs/build-bo
 
 ## The golden SDK, one check-in at a time
 
+See the whole flow in one command, under a minute:
+
+```
+python examples/train/flow.py
+```
+
+It starts at G0, takes a PR from two repos into G1, rejects one that breaks another repo, sends an old one again (0 builds, no second release), then runs two at the same moment. One waits and is tested on the new golden. Each step is checked, and a wrong result stops it.
+
 G is the golden SDK: one commit per repo, known to work together. A check-in is tested on top of it before it goes anywhere:
 
 ```mermaid
