@@ -1,0 +1,87 @@
+{
+  "os": "24.04",
+  "base": "307ae75442b5faa14c0d0c20ca2d555dba833b28",
+  "base_error": "",
+  "pulls": [
+    {
+      "number": 28,
+      "title": "QAicChangeAcs.py: report a bridge where ACS was not changed",
+      "state": "open, not merged",
+      "head": "106f2f49eac5dfcbbcd56648aa6f5f8f6553526a",
+      "url": "https://github.com/qualcomm/cloud-ai-sdk/pull/28"
+    },
+    {
+      "number": 30,
+      "title": "cpp_qpc_inference: clear the whole rest of the input_ids buffer",
+      "state": "open, not merged",
+      "head": "765cb139198c26e04d93e5fc4282365b9b23aaab",
+      "url": "https://github.com/qualcomm/cloud-ai-sdk/pull/30"
+    },
+    {
+      "number": 32,
+      "title": "qaic-bench: exit 1 when a benchmark fails, keep every model's results",
+      "state": "open, not merged",
+      "head": "304c0e4888c5a5bdb06cd45e4a9615807cdcd51d",
+      "url": "https://github.com/qualcomm/cloud-ai-sdk/pull/32"
+    }
+  ],
+  "outcomes": [
+    {
+      "id": "PR28",
+      "status": "shipped",
+      "detail": "",
+      "tested_on": "0001-e96acbbc",
+      "golden": "0002-5895b983"
+    },
+    {
+      "id": "PR30",
+      "status": "shipped",
+      "detail": "",
+      "tested_on": "0002-5895b983",
+      "golden": "0003-15a1fbcd"
+    },
+    {
+      "id": "PR32",
+      "status": "shipped",
+      "detail": "",
+      "tested_on": "0003-15a1fbcd",
+      "golden": "0004-073e3dc2"
+    }
+  ],
+  "dependencies": [],
+  "releases": [
+    {
+      "version": "0001-e96acbbc",
+      "commit": "307ae75442b5faa14c0d0c20ca2d555dba833b28",
+      "added": [],
+      "baseline": ""
+    },
+    {
+      "version": "0002-5895b983",
+      "commit": "231482a3b55cbcc0a6cd21638350253042bd1178",
+      "added": [
+        "PR28"
+      ],
+      "baseline": "0001-e96acbbc"
+    },
+    {
+      "version": "0003-15a1fbcd",
+      "commit": "585dd0bf9df36692e58f2d9cfb2f1621c85331c7",
+      "added": [
+        "PR30"
+      ],
+      "baseline": "0002-5895b983"
+    },
+    {
+      "version": "0004-073e3dc2",
+      "commit": "7742390b92d98492f8d75a0352acb466a1d5fa71",
+      "added": [
+        "PR32"
+      ],
+      "baseline": "0003-15a1fbcd"
+    }
+  ],
+  "sdk": "cloud-ai-sdk",
+  "run_url": "https://github.com/gerardrecinto/build-board/actions/runs/52494989208",
+  "date": "2026-12-29"
+}
