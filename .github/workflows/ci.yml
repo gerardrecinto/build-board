@@ -38,6 +38,9 @@ jobs:
           rc=0; build-board train run demo/train.json --state demo/state --sign-key key --db demo/t.db --out demo/page || rc=$?
           test "$rc" = 1
           grep -q "With P09" demo/page/index.html
+          rc=0; build-board train run demo/train.json --state demo/state3 --in-order || rc=$?
+          test "$rc" = 1
+          cmp demo/state/releases/0002-*/demo-sdk-*.tar.gz demo/state3/releases/0002-*/demo-sdk-*.tar.gz
           rc=0; build-board train run demo/cards.json --state demo/state --sign-key key | tee cards.txt || rc=${PIPESTATUS[0]}
           test "$rc" = 1
           grep -q "^P21 .*rejected  card2: FAIL a full frame" cards.txt
@@ -74,6 +77,9 @@ jobs:
           rc=0; build-board train run demo/train.json --state demo/state --sign-key key --db demo/t.db --out demo/page || rc=$?
           test "$rc" = 1
           grep -q "With P09" demo/page/index.html
+          rc=0; build-board train run demo/train.json --state demo/state3 --in-order || rc=$?
+          test "$rc" = 1
+          cmp demo/state/releases/0002-*/demo-sdk-*.tar.gz demo/state3/releases/0002-*/demo-sdk-*.tar.gz
           rc=0; build-board train run demo/cards.json --state demo/state --sign-key key | tee cards.txt || rc=${PIPESTATUS[0]}
           test "$rc" = 1
           grep -q "^P21 .*rejected  card2: FAIL a full frame" cards.txt

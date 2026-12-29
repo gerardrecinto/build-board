@@ -113,6 +113,33 @@ Rollback checks the old release before it moves known-good, and refuses if a fil
 
 The commits for the merged patches are stored in your repos under `refs/build-board/`. No branch is changed.
 
+## Two ways to test a queue of patches
+
+G0 is known-good, the golden SDK. Either way it moves to G1 only when the combined result passes, and the next run starts from G1.
+
+| | Default | `--in-order` |
+|---|---|---|
+| Each patch is tested on | G0 | G0 plus every patch accepted before it |
+| A bad patch | rejected | rejected, staging stays as it was |
+| Two patches that clash | found when all are combined, then narrowed down to the smallest set | the one that came second is rejected |
+| Then | all together, on every card | the same |
+| In the demo | 232 builds, patches in parallel | 90 builds, one patch after the other |
+| Pick it when | patches come in batches and you want every author to hear about their own patch | patches come in one at a time, or builds are expensive |
+
+```
+build-board train run demo/train.json --state demo/state3 --in-order
+```
+
+```
+staging + P03: accepted
+staging + P04: rejected, staging stays as it was
+staging + P05: accepted
+```
+
+On the demo both ship the same 14 patches and the same SDK, bit for bit. CI compares the two.
+
+Known-good is one file that names a commit per repo, not a release branch in each repo. Ten branches can't move at the same moment, one file can.
+
 ## Cards
 
 One board on a desk works or it doesn't. A rack has many cards, some are a different revision, and on any day one is broken. So a failed test has two possible causes, and the train has to say which. `cards.json` is a second train on four simulated cards. It starts from the release the first train made:

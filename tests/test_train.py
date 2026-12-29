@@ -389,3 +389,19 @@ def test_a_job_that_hangs_on_a_card_is_stopped(tmp_path):
     with_cards(tmp_path, m, 3, timeout_s=3)
     r = train.run(train.load(m), state, retries=0)
     assert statuses(r) == {"H": "rejected"} and "no result after 3s" in r.outcomes[0].detail
+
+
+def test_in_order_tests_each_patch_on_top_of_the_accepted_ones(tmp_path):
+    # x and y can't be together. Whichever comes second is rejected, and what comes after is not affected.
+    m, state = make(tmp_path, {"lib": ([], []), "app": (["lib"], ["x y"])}, [("A", "lib", "x"), ("B", "app", "y"), ("C", "app", "z")])
+    said = []
+    r = train.run(train.load(m), state, say=said.append, in_order=True)
+    assert statuses(r) == {"A": "shipped", "B": "rejected", "C": "shipped"}
+    assert [s for s in said if s.startswith("staging +")] == ["staging + A: accepted", "staging + B: rejected, staging stays as it was", "staging + C: accepted"]
+    assert train.known_good(state)["patches"] == ["A", "C"]
+
+
+def test_in_order_still_needs_every_card_before_a_release(tmp_path):
+    m, state = make(tmp_path, {"lib": ([], [])}, [("A", "lib", "not-c2"), ("B", "lib", "fine")])
+    with_cards(tmp_path, m, 3)
+    assert statuses(train.run(train.load(m), state, in_order=True)) == {"A": "rejected", "B": "shipped"}

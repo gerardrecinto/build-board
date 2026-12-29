@@ -576,7 +576,7 @@ def rollback(state: str, to: str | None, allowed_signers: str | None) -> tuple[s
 # the train
 
 
-def run(cfg: Config, state: str, jobs: int = 4, retries: int = 1, sign_key: str | None = None, say=lambda s: None) -> Report:
+def run(cfg: Config, state: str, jobs: int = 4, retries: int = 1, sign_key: str | None = None, say=lambda s: None, in_order: bool = False) -> Report:
     start = time.monotonic()
     state = os.path.abspath(state)  # jobs run in their own directories
     if sign_key and not os.path.isfile(sign_key):
@@ -638,13 +638,24 @@ def run(cfg: Config, state: str, jobs: int = 4, retries: int = 1, sign_key: str 
 
         found: dict[str, Outcome] = {}
         alive: list[Patch] = []
-        for p, v in zip(cfg.patches, judge([[p] for p in cfg.patches], alone=True)):
+
+        def first_look():
+            """Each patch on known-good, or with in_order on known-good plus every patch accepted before it."""
+            if not in_order:
+                yield from zip(cfg.patches, judge([[p] for p in cfg.patches], alone=True))
+                return
+            for p in cfg.patches:
+                v = judge([[*alive, p]], alone=True)[0]
+                say(f"staging + {p.id}: {'accepted' if v.ok else 'rejected, staging stays as it was'}")
+                yield p, v
+
+        for p, v in first_look():
             if v.ok:
                 alive.append(p)
             else:
                 where = "" if v.repo in ("", p.repo) else f"breaks {v.repo}: "
                 found[p.id] = Outcome(p, "rejected", v.stage, where + v.detail)
-        say(f"alone: {len(alive)} of {len(cfg.patches)} patches pass")
+        say(f"{'staging holds' if in_order else 'alone:'} {len(alive)} of {len(cfg.patches)} patches{'' if in_order else ' pass'}")
 
         while alive:
             v = judge([alive])[0]
