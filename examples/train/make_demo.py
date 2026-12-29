@@ -62,6 +62,61 @@ if shutil.which(gcov[0]) and (not clang or llvm or sys.platform == "darwin"):
             f.write("end_of_record\n")
 '''
 
+CARD = r'''"""A simulated accelerator card. `card.py health` and `card.py test` are what a real rig would replace.
+
+card0 and card1 are revision A. card2 is revision B, whose queue holds 10 bytes. card3 is broken.
+"""
+import json, os, subprocess, sys, tempfile
+from pathlib import Path
+
+CARDS = {"card0": 16, "card1": 16, "card2": 10, "card3": None}
+card = os.environ["BB_DEVICE"]
+if sys.argv[1] == "health":
+    sys.exit("FAIL link is down" if CARDS[card] is None else 0)
+sdk = json.loads(os.environ["BB_SDK"])  # repo to output directory, in link order
+with tempfile.TemporaryDirectory() as tmp:
+    exe = Path(tmp, "device_test.exe")
+    cmd = [os.environ.get("CC", "cc"), "-std=c11", *(f"-I{d}/include" for d in sdk.values()),
+           str(Path(__file__).with_name("device_test.c")), *(f"{d}/lib/lib{n}.a" for n, d in sdk.items()), "-o", str(exe)]
+    subprocess.run(cmd, check=True)
+    sys.exit(subprocess.run([str(exe), str(CARDS[card])]).returncode)
+'''
+
+DEVICE_TEST = r'''/* One small job on a card: a full frame must fit its queue, and the numbers must match the reference. */
+#include <stdio.h>
+#include <stdlib.h>
+#include "dma.h"
+#include "driver.h"
+#include "runtime.h"
+
+#define N 8
+#define TOLERANCE 1
+
+int main(int argc, char **argv) {
+    static const int8_t in[N] = {-128, -1, 0, 1, 50, 100, 126, 127};
+    static const int8_t want[N] = {0, 0, 0, 1, 50, 100, 126, 127};
+    int8_t v[N];
+    int queue = argc > 1 ? atoi(argv[1]) : 0;
+
+    if ((int)DMA_BURST + 1 > queue) {
+        printf("FAIL a full frame is %d bytes, the queue holds %d\n", (int)DMA_BURST + 1, queue);
+        return 1;
+    }
+    for (int i = 0; i < N; i++)
+        v[i] = in[i];
+    if (drv_open() != 0 || rt_run(v, N) != 0) {
+        puts("FAIL the job did not run");
+        return 1;
+    }
+    for (int i = 0; i < N; i++)
+        if (abs(v[i] - want[i]) > TOLERANCE) {
+            printf("FAIL output %d is %d, the reference is %d\n", i, v[i], want[i]);
+            return 1;
+        }
+    return 0;
+}
+'''
+
 CHECK = """#ifndef CHECK_H
 #define CHECK_H
 #include <stdio.h>
@@ -137,6 +192,14 @@ PATCHES = [
     ("P20", "hal", "hal: test ready after two resets", [(T, "    CHECK(hal_ready());\n", "    CHECK(hal_ready());\n    CHECK(hal_reset() == 0);\n    CHECK(hal_ready());\n")]),
 ]
 
+# The second train starts from what the first one released. All four pass their own tests.
+CARD_PATCHES = [
+    ("P21", "dma", "dma: 10 byte bursts", [(H, "DMA_BURST 8u", "DMA_BURST 10u")]),
+    ("P22", "runtime", "relu: keep some headroom", [(S, "            v[i] = 0;\n", "            v[i] = 0;\n        else\n            v[i] = (int8_t)(v[i] > 100 ? 100 : v[i]);\n")]),
+    ("P23", "runtime", "send one byte per frame, retry while the queue is full", [(S, "    return drv_submit((const uint8_t *)v, n);\n", "    unsigned sent = 0;\n    while (n - sent > 1)\n        if (drv_submit((const uint8_t *)v + sent, 1) == 0)\n            sent++;\n    return drv_submit((const uint8_t *)v + sent, n - sent);\n")]),
+    ("P24", "tools", "run the selftest twice", [(T, "    CHECK(tool_selftest() == 0);\n", "    CHECK(tool_selftest() == 0);\n    CHECK(tool_selftest() == 0);\n")]),
+]
+
 
 def git(repo, *args):
     who = {f"GIT_{w}_{k}": v for w in ("AUTHOR", "COMMITTER") for k, v in (("NAME", "Demo"), ("EMAIL", "demo@example.com"), ("DATE", "2026-01-01T00:00:00Z"))}
@@ -165,7 +228,7 @@ def main(out):
         git(repo, "init", "-q", "-b", "main")
         git(repo, "add", ".")
         git(repo, "commit", "-q", "-m", f"{name}: first version")
-    for pid, name, title, edits in PATCHES:
+    for pid, name, title, edits in PATCHES + CARD_PATCHES:
         repo = os.path.join(out, "repos", name)
         git(repo, "checkout", "-q", "-b", f"patch/{pid}", "main")
         for file, old, new in edits:
@@ -184,7 +247,18 @@ def main(out):
         "patches": [{"id": p, "repo": r, "ref": f"patch/{p}"} for p, r, *_rest in PATCHES],
     }
     write(os.path.join(out, "train.json"), json.dumps(train, indent=2) + "\n")
-    print(f"wrote {len(REPOS)} repos and {len(PATCHES)} patches to {out}")
+    write(os.path.join(out, "card.py"), CARD)
+    write(os.path.join(out, "device_test.c"), DEVICE_TEST)
+    train["patches"] = [{"id": p, "repo": r, "ref": f"patch/{p}"} for p, r, *_rest in CARD_PATCHES]
+    train["devices"] = {
+        "names": ["card0", "card1", "card2", "card3"],
+        "min_healthy": 3,
+        "timeout_s": 10,
+        "health": ["{python}", "card.py", "health"],
+        "test": ["{python}", "card.py", "test"],
+    }
+    write(os.path.join(out, "cards.json"), json.dumps(train, indent=2) + "\n")
+    print(f"wrote {len(REPOS)} repos, {len(PATCHES)} patches in train.json and {len(CARD_PATCHES)} in cards.json to {out}")
 
 
 if __name__ == "__main__":

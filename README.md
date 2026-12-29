@@ -68,6 +68,7 @@ The failing example exits 1 by design. The quick start checks `modules_ok.json` 
 ```
 python examples/train/make_demo.py demo
 build-board train run demo/train.json --state demo/state --out demo/page
+build-board train run demo/cards.json --state demo/state   # next release, tested on four simulated cards
 ```
 
 The demo is ten small C repos and twenty patches, six of them bad on purpose. It needs gcc or clang. See [docs/PATCH_TRAIN.md](docs/PATCH_TRAIN.md) for the output, the design choices and a Jenkins you can start with one command.

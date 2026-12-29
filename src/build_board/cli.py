@@ -69,7 +69,10 @@ def _changed_files(data: dict, path: str, strip: str) -> list[str]:
 
 def _train(args: argparse.Namespace) -> int:
     if args.train_cmd == "run":
-        r = train.run(train.load(args.manifest), args.state, args.jobs, args.retries, args.sign_key, say=lambda m: print(m, flush=True))
+        cfg = train.load(args.manifest)
+        if args.only:
+            cfg = train.only(cfg, args.only)
+        r = train.run(cfg, args.state, args.jobs, args.retries, args.sign_key, say=lambda m: print(m, flush=True), in_order=args.in_order, release_branch=args.release_branch)
         print()
         for o in r.outcomes:
             why = f"with {', '.join(o.conflicts_with)}: " if o.conflicts_with else ""
@@ -78,6 +81,12 @@ def _train(args: argparse.Namespace) -> int:
         shipped = sum(o.status == "shipped" for o in r.outcomes)
         print(f"{shipped} of {len(r.outcomes)} patches shipped in {r.version}" if r.version else f"nothing new to publish, known-good stays {r.baseline}")
         print(f"{r.jobs_run} builds in {r.seconds:.1f}s. Building every candidate in full would take {r.jobs_asked}")
+        if r.cards:
+            used = [c for c, why in r.cards.items() if not why]
+            print(f"{r.card_tests} card tests on {', '.join(used)}")
+            for c, why in r.cards.items():
+                if why:
+                    print(f"{c} was taken out: {why}")
         if r.flaky:
             print(f"flaky, passed on a retry: {', '.join(r.flaky)}")
         if r.version and not args.sign_key:
@@ -158,6 +167,9 @@ def main(argv: list[str] | None = None) -> int:
     ru.add_argument("manifest", metavar="TRAIN_JSON")
     ru.add_argument("--jobs", type=int, default=os.cpu_count() or 4, help="parallel builds")
     ru.add_argument("--retries", type=int, default=1, help="extra tries for a failed job. One that then passes is reported as flaky")
+    ru.add_argument("--only", nargs="+", metavar="ID", help="run just these patches, for example the one that was pushed")
+    ru.add_argument("--in-order", action="store_true", help="test each patch on top of the ones accepted before it, like a merge queue, instead of each one alone")
+    ru.add_argument("--release-branch", metavar="NAME", help="keep this branch of every repo at known-good, so it only ever holds what passed")
     ru.add_argument("--sign-key", metavar="FILE", help="SSH private key that signs the release")
     ru.add_argument("--db", metavar="FILE", help="save the result to this SQLite file")
     ru.add_argument("--out", metavar="DIR", help="write an HTML page here")
@@ -224,6 +236,9 @@ def main(argv: list[str] | None = None) -> int:
             f.write(report.render(board, args.title))
         print(f"wrote {path}")
         return 0
+    except KeyboardInterrupt:
+        print("stopped. It is safe to run the same command again", file=sys.stderr)
+        return 130
     except (graph.GraphError, KeyError, OSError, ValueError) as e:
         print(f"error: {e}", file=sys.stderr)
         return 2

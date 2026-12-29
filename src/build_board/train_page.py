@@ -24,6 +24,8 @@ def render(r: Report) -> str:
         rows.append(f'<tr><td>{escape(o.patch.id)}</td><td>{escape(o.patch.repo)}</td><td class="{o.status}"><b>{o.status}</b></td><td>{escape(why)}</td></tr>')
     head = f"Released {escape(r.version)}" if r.version else f"Nothing released, known-good stays {escape(r.baseline)}"
     flaky = f"<p>Flaky, passed on a retry: {escape(', '.join(r.flaky))}</p>" if r.flaky else ""
+    cards = "".join(f"<li>{escape(c)}: {'taken out, ' + escape(why) if why else 'used'}</li>" for c, why in r.cards.items())
+    cards = f"<h2>Cards</h2><p>{r.card_tests} card tests.</p><ul>{cards}</ul>" if cards else ""
     return f"""<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Patch train</title><style>{CSS}</style></head><body>
@@ -32,5 +34,5 @@ def render(r: Report) -> str:
 {r.jobs_run} builds in {r.seconds:.1f}s, where building every candidate in full would take {r.jobs_asked}.</p>{flaky}
 <div class="wrap"><table><thead><tr><th>Patch</th><th>Repo</th><th>Result</th><th>Why</th></tr></thead><tbody>
 {chr(10).join(rows)}
-</tbody></table></div></body></html>
+</tbody></table></div>{cards}</body></html>
 """

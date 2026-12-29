@@ -25,9 +25,9 @@ import sys
 import tarfile
 import tempfile
 import time
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 
-from . import coverage, graph, static
+from . import coverage, fleet, graph, static
 
 NAMESPACE = "build-board-release"
 
@@ -55,12 +55,13 @@ class Config:
     min_coverage: float | None
     max_static_errors: int
     timeout_s: float
+    devices: fleet.Config | None = None
 
 
 @dataclass
 class JobResult:
     ok: bool
-    stage: str = ""  # build, coverage, static, timeout
+    stage: str = ""  # build, coverage, static, timeout, device
     detail: str = ""
     seconds: float = 0.0
     flaky: bool = False
@@ -95,6 +96,17 @@ class Report:
     jobs_asked: int  # what a full build of every candidate would have run
     seconds: float
     flaky: list[str]
+    cards: dict[str, str] = field(default_factory=dict)  # card: why it was taken out, empty when it was used
+    card_tests: int = 0
+
+
+def only(cfg: Config, ids: list[str]) -> Config:
+    """The same train with just these patches, in the order given."""
+    by_id = {p.id: p for p in cfg.patches}
+    unknown = [i for i in ids if i not in by_id]
+    if unknown:
+        raise TrainError(f"no patch {', '.join(unknown)} in the train file")
+    return replace(cfg, patches=[by_id[i] for i in dict.fromkeys(ids)])
 
 
 def load(path: str) -> Config:
@@ -129,6 +141,7 @@ def load(path: str) -> Config:
         min_coverage=None if cov is None else float(cov),
         max_static_errors=int(data.get("max_static_errors", 0)),
         timeout_s=float(data.get("timeout_s", 300)),
+        devices=fleet.Config.parse(data["devices"]) if data.get("devices") else None,
     )
 
 
@@ -250,6 +263,11 @@ class Builder:
                 out.append(Verdict(False, bad, j.stage, j.detail))
         return out
 
+    def sdk(self, pins: dict[str, str]) -> tuple[str, dict[str, str]]:
+        """Key and output directories of a candidate that built, in link order."""
+        keys = self.keys(pins)
+        return _digest(keys), {r: os.path.join(self.results[keys[r]].out, "out") for r in reversed(graph.order(self.cfg.deps))}
+
     def _run(self, todo: dict[str, tuple[str, str, dict[str, str]]]) -> None:
         waiting = {}
         for k, job in todo.items():
@@ -324,16 +342,15 @@ class Builder:
             with tarfile.open(fileobj=io.BytesIO(tar)) as t:
                 t.extractall(src, filter="data")
             env = {**os.environ, "CC": self.cc, "BB_REPO": repo, "BB_OUT": out, "BB_DEPS": json.dumps(self._dep_dirs(deps))}
-            cmd = [sys.executable if c == "{python}" else c for c in self.cfg.build[repo]]
+            cmd = self.cfg.build[repo]
             try:
-                r = subprocess.run(cmd, cwd=src, env=env, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=self.cfg.timeout_s)
-            except subprocess.TimeoutExpired:
-                return JobResult(False, "timeout", f"no result after {self.cfg.timeout_s:g}s")
+                code, log = fleet.run_command(cmd, src, env, self.cfg.timeout_s)
             except OSError as e:
                 raise TrainError(f"{repo}: cannot run {cmd[0]}: {e}") from None
-            log = r.stdout.decode(errors="replace")
-            if r.returncode != 0:
-                return JobResult(False, "build", _reason(log) or f"exit code {r.returncode}")
+            if code is None:
+                return JobResult(False, "timeout", f"no result after {self.cfg.timeout_s:g}s")
+            if code != 0:
+                return JobResult(False, "build", _reason(log) or f"exit code {code}")
             bad = self._gates(out)
             if bad:
                 return bad
@@ -366,6 +383,10 @@ class Builder:
             except (coverage.CoverageError, static.StaticError) as e:
                 return JobResult(False, "report", str(e))
         return None
+
+
+def _digest(keys: dict[str, str]) -> str:
+    return hashlib.sha256(json.dumps(keys, sort_keys=True).encode()).hexdigest()
 
 
 def _reason(log: str) -> str:
@@ -438,22 +459,58 @@ def _point(state: str, version: str) -> None:
     with open(tmp, "w", encoding="utf-8") as f:
         json.dump({"version": version}, f)
     os.replace(tmp, _state_path(state, "known-good.json"))
+    _sync_release_branch(state)
+
+
+def _release_branch(state: str) -> dict | None:
+    try:
+        with open(_state_path(state, "release-branch.json"), encoding="utf-8") as f:
+            return json.load(f)
+    except FileNotFoundError:
+        return None
+
+
+def _sync_release_branch(state: str) -> None:
+    """Point the release branch of every repo at known-good. Also after a rollback, and after a crash halfway."""
+    rb, good = _release_branch(state), known_good(state)
+    if rb and good:
+        for r, path in rb["paths"].items():
+            _git(path, "update-ref", f"refs/heads/{rb['name']}", good["pins"][r])
+
+
+def use_release_branch(cfg: Config, state: str, name: str) -> None:
+    """Remember the branch, after checking that moving it can't lose anybody's work."""
+    ours = [read_lock(state, v)["pins"] for v in versions(state)]
+    for r, path in cfg.paths.items():
+        ref = f"refs/heads/{name}"
+        if _git(path, "check-ref-format", ref, ok=(0, 1)).returncode:
+            raise TrainError(f"{name} is not a valid branch name")
+        if _git(path, "symbolic-ref", "--quiet", "HEAD", ok=(0, 1)).stdout.decode().strip() == ref:
+            raise TrainError(f"{r}: {name} is checked out. Pick a branch only the train writes to")
+        now = _git(path, "rev-parse", "--verify", "--quiet", ref, ok=(0, 1)).stdout.decode().strip()
+        if now and now not in [p.get(r) for p in ours]:
+            raise TrainError(f"{r}: {name} has commits this train did not release. Pick another branch")
+    tmp = _state_path(state, "release-branch.json.tmp")
+    with open(tmp, "w", encoding="utf-8") as f:
+        json.dump({"name": name, "paths": {r: os.path.abspath(p) for r, p in cfg.paths.items()}}, f)
+    os.replace(tmp, _state_path(state, "release-branch.json"))
 
 
 @contextlib.contextmanager
 def locked(state: str):
+    """One train at a time per state directory. A killed train leaves no lock behind, only half-written work, removed here."""
     os.makedirs(state, exist_ok=True)
     path = _state_path(state, "lock")
     try:
-        fd = os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY)
-    except FileExistsError:
-        raise TrainError(f"another train is running. If it is not, delete {path}") from None
-    try:
-        os.write(fd, str(os.getpid()).encode())
-        os.close(fd)
-        yield
-    finally:
-        os.unlink(path)
+        with fleet.file_lock(path, wait=False):
+            for d in ("cache", "releases"):
+                d = _state_path(state, d)
+                for name in os.listdir(d) if os.path.isdir(d) else []:
+                    if name.startswith("tmp-"):
+                        _rmtree(os.path.join(d, name))
+            yield
+    except BlockingIOError:
+        raise TrainError(f"another train is running on {state}. Wait for it, or use another --state") from None
 
 
 def _sha256(path: str) -> str:
@@ -461,10 +518,10 @@ def _sha256(path: str) -> str:
         return hashlib.sha256(f.read()).hexdigest()
 
 
-def publish(cfg: Config, state: str, b: Builder, pins: dict[str, str], baseline: str, shipped: list[str], key: str | None) -> str:
+def publish(cfg: Config, state: str, b: Builder, pins: dict[str, str], baseline: str, shipped: list[str], key: str | None, cards: list[str] | None = None) -> str:
     """Write a release directory in one move: pins, one archive, checksums, and a signature when there is a key."""
     keys = b.keys(pins)
-    digest = hashlib.sha256(json.dumps(keys, sort_keys=True).encode()).hexdigest()[:8]
+    digest = _digest(keys)[:8]
     have = versions(state)
     number = int(have[-1].split("-")[0]) + 1 if have else 1
     version = f"{number:04d}-{digest}"
@@ -473,6 +530,8 @@ def publish(cfg: Config, state: str, b: Builder, pins: dict[str, str], baseline:
     tmp = tempfile.mkdtemp(prefix="tmp-", dir=root)
     try:
         lock = {"sdk": cfg.sdk, "version": version, "baseline": baseline, "patches": shipped, "toolchain": b.toolchain, "pins": pins}
+        if cards:
+            lock["devices"] = cards  # every one of them passed on this SDK
         with open(os.path.join(tmp, "sdk.lock.json"), "w", encoding="utf-8", newline="\n") as f:
             json.dump(lock, f, indent=2)
             f.write("\n")
@@ -561,20 +620,28 @@ def rollback(state: str, to: str | None, allowed_signers: str | None) -> tuple[s
 # the train
 
 
-def run(cfg: Config, state: str, jobs: int = 4, retries: int = 1, sign_key: str | None = None, say=lambda s: None) -> Report:
+def run(cfg: Config, state: str, jobs: int = 4, retries: int = 1, sign_key: str | None = None, say=lambda s: None, in_order: bool = False, release_branch: str | None = None) -> Report:
     start = time.monotonic()
     state = os.path.abspath(state)  # jobs run in their own directories
     if sign_key and not os.path.isfile(sign_key):
         raise TrainError(f"no signing key at {sign_key}")
     with locked(state):
+        if release_branch:
+            use_release_branch(cfg, state, release_branch)
+        _sync_release_branch(state)
         tree, b = Tree(cfg), Builder(cfg, state, jobs, retries)
+        cards = None
+        if cfg.devices:
+            cards = fleet.Fleet(cfg.devices, cfg.base_dir, _reason, max(0, retries), say)
         good = known_good(state)
         if good is None:
             pins = {r: tree.resolve(r, cfg.bases[r]) for r in cfg.deps}
             v = b.evaluate([pins])[0]
             if not v.ok:
                 raise TrainError(f"the starting point does not build: {v.repo} {v.stage}: {v.detail}")
-            baseline = publish(cfg, state, b, pins, "", [], sign_key)
+            if cards:
+                cards.start(*b.sdk(pins))
+            baseline = publish(cfg, state, b, pins, "", [], sign_key, cards and cards.healthy())
             _point(state, baseline)
             say(f"published {baseline} as the first known-good")
         else:
@@ -584,6 +651,8 @@ def run(cfg: Config, state: str, jobs: int = 4, retries: int = 1, sign_key: str 
             v = b.evaluate([pins])[0]
             if not v.ok:
                 raise TrainError(f"known-good {baseline} no longer builds here: {v.repo} {v.stage}: {v.detail}")
+            if cards:
+                cards.start(*b.sdk(pins))
         say(f"known-good is {baseline}")
 
         commits = {p.id: tree.resolve(p.repo, p.ref) for p in cfg.patches}
@@ -597,20 +666,43 @@ def run(cfg: Config, state: str, jobs: int = 4, retries: int = 1, sign_key: str 
                 out[r] = sha
             return out
 
-        def judge(sets: list[list[Patch]]) -> list[Verdict]:
+        def judge(sets: list[list[Patch]], alone: bool = False) -> list[Verdict]:
+            """Build, then test on cards: one card for a patch alone, every healthy card for patches together."""
             cands = [candidate(s) for s in sets]
             real = iter(b.evaluate([c for c in cands if c is not None]))
-            return [Verdict(False, "", "conflict", "does not merge") if c is None else next(real) for c in cands]
+            out = [Verdict(False, "", "conflict", "does not merge") if c is None else next(real) for c in cands]
+            todo = [i for i, v in enumerate(out) if v.ok] if cards else []
+
+            def on_cards(n: int) -> fleet.Result:
+                key, dirs = b.sdk(cands[todo[n]])
+                return cards.any_card(n, key, dirs) if alone else cards.every_card(key, dirs)
+
+            with cf.ThreadPoolExecutor(len(cfg.devices.names) if cards else 1) as pool:
+                for i, res in zip(todo, pool.map(on_cards, range(len(todo)))):
+                    if not res.ok:
+                        out[i] = Verdict(False, "", "device", res.detail)
+            return out
 
         found: dict[str, Outcome] = {}
         alive: list[Patch] = []
-        for p, v in zip(cfg.patches, judge([[p] for p in cfg.patches])):
+
+        def first_look():
+            """Each patch on known-good, or with in_order on known-good plus every patch accepted before it."""
+            if not in_order:
+                yield from zip(cfg.patches, judge([[p] for p in cfg.patches], alone=True))
+                return
+            for p in cfg.patches:
+                v = judge([[*alive, p]], alone=True)[0]
+                say(f"staging + {p.id}: {'accepted' if v.ok else 'rejected, staging stays as it was'}")
+                yield p, v
+
+        for p, v in first_look():
             if v.ok:
                 alive.append(p)
             else:
                 where = "" if v.repo in ("", p.repo) else f"breaks {v.repo}: "
                 found[p.id] = Outcome(p, "rejected", v.stage, where + v.detail)
-        say(f"alone: {len(alive)} of {len(cfg.patches)} patches pass")
+        say(f"{'staging holds' if in_order else 'alone:'} {len(alive)} of {len(cfg.patches)} patches{'' if in_order else ' pass'}")
 
         while alive:
             v = judge([alive])[0]
@@ -621,16 +713,18 @@ def run(cfg: Config, state: str, jobs: int = 4, retries: int = 1, sign_key: str 
             held = bad[-1]
             others = [p.id for p in bad[:-1]]
             where = f"{why.repo}: " if why.repo else ""
-            found[held.id] = Outcome(held, "held", why.stage, where + why.detail, others)
+            # On its own it passed on one card. Alone in the failing set, it fails on another one.
+            found[held.id] = Outcome(held, "held" if others else "rejected", why.stage, where + why.detail, others)
             alive.remove(held)
-            say(f"together: {', '.join(others + [held.id])} cannot ship together, holding {held.id}")
+            say(f"together: {', '.join(others + [held.id])} cannot ship together, holding {held.id}" if others else f"together: {held.id} fails on another card, rejecting it")
 
         version = ""
         final = candidate(alive) if alive else None
         old = {p.id for p in alive if candidate([p]) == pins}
         if final is not None and final != pins:
-            version = publish(cfg, state, b, final, baseline, [p.id for p in alive if p.id not in old], sign_key)
+            version = publish(cfg, state, b, final, baseline, [p.id for p in alive if p.id not in old], sign_key, cards and cards.healthy())
             _point(state, version)
         for p in alive:
             found[p.id] = Outcome(p, "shipped", detail=f"already in {baseline}" if p.id in old else "")
-        return Report(baseline, version, [found[p.id] for p in cfg.patches], b.run_count, b.asked, time.monotonic() - start, sorted(set(b.flaky)))
+        return Report(baseline, version, [found[p.id] for p in cfg.patches], b.run_count, b.asked, time.monotonic() - start, sorted({*b.flaky, *(cards.flaky if cards else [])}),
+            {n: cards.lost.get(n, "") for n in cfg.devices.names} if cards else {}, cards.tests_run if cards else 0)
