@@ -30,14 +30,17 @@ def load(out, name):
 
 def junit(out, name, cases):
     """cases is [(name, passed)]. No file when nothing ran, so build-board reports the gap."""
+    path = os.path.join(out, name + ".xml")
     if not cases:
+        if os.path.exists(path):  # never let a report from an earlier run pass for this one
+            os.remove(path)
         return
     suite = ET.Element("testsuite", name=name, tests=str(len(cases)))
     for case, ok in cases:
         el = ET.SubElement(suite, "testcase", name=case)
         if not ok:
             ET.SubElement(el, "failure", message="failed")
-    ET.ElementTree(suite).write(os.path.join(out, name + ".xml"))
+    ET.ElementTree(suite).write(path)
 
 
 def perf(out, name, bench):

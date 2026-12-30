@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites tests="17" failures="0" disabled="0" errors="0" time="0.098" timestamp="2026-12-30T00:58:07.497" name="AllTests">
+  <testsuite name="UniqueFd" tests="1" failures="0" disabled="0" skipped="0" errors="0" time="0." timestamp="2026-12-30T00:58:07.497">
+    <testcase name="ClosesOnScopeExitAndMoveTransfersOwnership" file="/home/runner/work/build-board/build-board/lab/tests/test_core.cpp" line="22" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.497" classname="UniqueFd" />
+  </testsuite>
+  <testsuite name="Queue" tests="4" failures="0" disabled="0" skipped="0" errors="0" time="0.097" timestamp="2026-12-30T00:58:07.497">
+    <testcase name="ZeroCapacityThrows" file="/home/runner/work/build-board/build-board/lab/tests/test_core.cpp" line="36" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.497" classname="Queue" />
+    <testcase name="DropsWhenFullAndCounts" file="/home/runner/work/build-board/build-board/lab/tests/test_core.cpp" line="38" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.498" classname="Queue" />
+    <testcase name="CloseDrainsThenEndsAndWakesBlockedProducer" file="/home/runner/work/build-board/build-board/lab/tests/test_core.cpp" line="49" status="run" result="completed" time="0.02" timestamp="2026-12-30T00:58:07.498" classname="Queue" />
+    <testcase name="ManyProducersManyConsumers" file="/home/runner/work/build-board/build-board/lab/tests/test_core.cpp" line="62" status="run" result="completed" time="0.077" timestamp="2026-12-30T00:58:07.518" classname="Queue" />
+  </testsuite>
+  <testsuite name="Fsm" tests="4" failures="0" disabled="0" skipped="0" errors="0" time="0." timestamp="2026-12-30T00:58:07.595">
+    <testcase name="TimeoutBacksOffAndDoublesToCap" file="/home/runner/work/build-board/build-board/lab/tests/test_core.cpp" line="90" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.595" classname="Fsm" />
+    <testcase name="GivesUpAfterMaxAttemptsAndCanRestart" file="/home/runner/work/build-board/build-board/lab/tests/test_core.cpp" line="101" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.595" classname="Fsm" />
+    <testcase name="SuccessResetsBackoffAndLinkUpSkipsIt" file="/home/runner/work/build-board/build-board/lab/tests/test_core.cpp" line="113" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.595" classname="Fsm" />
+    <testcase name="IgnoresEventsThatDoNotApply" file="/home/runner/work/build-board/build-board/lab/tests/test_core.cpp" line="126" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.595" classname="Fsm" />
+  </testsuite>
+  <testsuite name="Echo" tests="2" failures="0" disabled="0" skipped="0" errors="0" time="0." timestamp="2026-12-30T00:58:07.595">
+    <testcase name="TcpOverIpv4AndIpv6OnOneSocket" file="/home/runner/work/build-board/build-board/lab/tests/test_core.cpp" line="159" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.595" classname="Echo" />
+    <testcase name="UdpDatagram" file="/home/runner/work/build-board/build-board/lab/tests/test_core.cpp" line="170" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.596" classname="Echo" />
+  </testsuite>
+  <testsuite name="Connect" tests="1" failures="0" disabled="0" skipped="0" errors="0" time="0." timestamp="2026-12-30T00:58:07.596">
+    <testcase name="RefusedReportsErrno" file="/home/runner/work/build-board/build-board/lab/tests/test_core.cpp" line="182" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.596" classname="Connect" />
+  </testsuite>
+  <testsuite name="Netlink" tests="5" failures="0" disabled="0" skipped="0" errors="0" time="0." timestamp="2026-12-30T00:58:07.596">
+    <testcase name="DecodesNameAndCarrier" file="/home/runner/work/build-board/build-board/lab/tests/test_core.cpp" line="212" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.596" classname="Netlink" />
+    <testcase name="TruncatedOrLyingLengthsYieldNothing" file="/home/runner/work/build-board/build-board/lab/tests/test_core.cpp" line="222" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.596" classname="Netlink" />
+    <testcase name="WalksSeveralMessagesAndSkipsOtherTypes" file="/home/runner/work/build-board/build-board/lab/tests/test_core.cpp" line="232" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.596" classname="Netlink" />
+    <testcase name="LyingAttributeLengthLeavesNameEmpty" file="/home/runner/work/build-board/build-board/lab/tests/test_core.cpp" line="256" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.596" classname="Netlink" />
+    <testcase name="MonitorSocketOpensUnprivileged" file="/home/runner/work/build-board/build-board/lab/tests/test_core.cpp" line="266" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.596" classname="Netlink" />
+  </testsuite>
+</testsuites>

@@ -1,0 +1,52 @@
+{
+  "environment": {
+    "kernel": "7.0.0-1020-azure",
+    "arch": "x86_64",
+    "cpus": 4,
+    "cpu_model": "AMD EPYC 9V74 80-Core Processor",
+    "build": "RelWithDebInfo",
+    "runs": 5,
+    "date": "2026-12-30",
+    "host": "Linux container, shared virtual machine"
+  },
+  "results": {
+    "parser_mpps": {
+      "64": 33.22,
+      "512": 4.77,
+      "1400": 1.73
+    },
+    "queue": {
+      "16": {
+        "mops": 41.87,
+        "drop_pct": 94.7
+      },
+      "256": {
+        "mops": 16.36,
+        "drop_pct": 23.0
+      },
+      "4096": {
+        "mops": 15.41,
+        "drop_pct": 9.1
+      }
+    },
+    "tcp_echo_us": {
+      "samples": 20000,
+      "rps": 40192,
+      "p50": 23.6,
+      "p90": 27.1,
+      "p95": 27.6,
+      "p99": 36.1,
+      "p999": 43.5
+    },
+    "reconnect_us": {
+      "samples": 200,
+      "rps": 15228,
+      "p50": 64.4,
+      "p95": 79.1,
+      "p99": 98.8
+    },
+    "cpu_seconds": 3.7,
+    "max_rss_kb": 15308
+  },
+  "limits": "Loopback only. No NIC, driver or wire in the path. Shared VM, so expect run to run noise."
+}
