@@ -1,0 +1,1 @@
+<testsuite name="sanitizers" tests="1"><testcase name="asan-ubsan-tsan" /></testsuite>

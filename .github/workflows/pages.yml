@@ -31,6 +31,7 @@ jobs:
           build-board report examples/modules.json --out _site/board --title "Example SDK build board (sample data)"
           build-board report examples/accel/accel.json --out _site/accel --title "Example AI accelerator SDK board (sample data)"
           build-board report examples/firmware/firmware.json --out _site/firmware --title "C/C++ firmware SDK board"
+          build-board report examples/networking/recorded/networking.json --out _site/networking --title "Networking SDK build board"
           python examples/cloud-ai-100/replay.py page examples/cloud-ai-100/results-*.json --out _site/cloud-ai-100
           python examples/train/make_demo.py demo
           for t in train cards; do

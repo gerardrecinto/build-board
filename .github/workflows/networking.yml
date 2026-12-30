@@ -1,0 +1,49 @@
+# Gate a release of embedded-networking-lab. It builds a kernel module and boots QEMU, so it runs
+# only when asked or when this example changes.
+name: Networking SDK gates
+on:
+  workflow_dispatch:
+  pull_request:
+    paths: ["examples/networking/**", ".github/workflows/networking.yml"]
+permissions:
+  contents: read
+jobs:
+  qemu:
+    runs-on: ubuntu-24.04-arm
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - run: . examples/networking/lab.env && git clone -q --depth 1 -b "$LAB_REF" https://github.com/gerardrecinto/embedded-networking-lab lab
+      - run: cd lab && bash ../examples/networking/gates.sh arm ../arm
+      - uses: actions/upload-artifact@v4
+        with: { name: arm, path: arm/ }
+  board:
+    needs: qemu
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04 # a throwaway VM: safe place to load the module
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: |
+          sudo apt-get update
+          sudo apt-get install -y libgtest-dev gcovr cppcheck g++-aarch64-linux-gnu qemu-user file linux-headers-$(uname -r)
+          sudo apt-get install -y linux-modules-extra-$(uname -r) || true
+          sudo modprobe sch_netem
+      - run: |
+          . examples/networking/lab.env
+          git clone -q -b "$LAB_REF" https://github.com/gerardrecinto/embedded-networking-lab lab
+          git clone -q -b "$BASE_REF" https://github.com/gerardrecinto/embedded-networking-lab base
+          cd lab && bash ../examples/networking/gates.sh host ../results ../base
+      - uses: actions/download-artifact@v4
+        with: { name: arm, path: results }
+      - run: . examples/networking/lab.env && python examples/networking/adapt.py results "$LAB_REF"
+      - run: pip install .
+      - run: build-board report results/networking.json --out results/board --title "Networking SDK build board"
+      - run: build-board check results/networking.json
+      - if: always()
+        run: sudo chown -R "$USER" results || true # written by root
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with: { name: networking-board, path: results/ }

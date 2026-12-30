@@ -1,0 +1,93 @@
+{
+  "min_coverage": 80,
+  "max_static_errors": 0,
+  "allowed_licenses": [
+    "MIT",
+    "GPL-2.0"
+  ],
+  "require_spdx": true,
+  "max_perf_regression_pct": 50,
+  "perf_baseline": "perf-base.json",
+  "sdk": {
+    "tag": "netlab-v0.1.0",
+    "modules": {
+      "parser": "v0.1.0",
+      "netio": "v0.1.0",
+      "driver": "v0.1.0"
+    }
+  },
+  "modules": {
+    "parser": {
+      "deps": [],
+      "tag": "v0.1.0",
+      "build": {
+        "status": "passed",
+        "commit": "d69b018b9d"
+      },
+      "tests": "parser.xml",
+      "coverage": "parser.cov.xml",
+      "static": "parser.static.xml",
+      "license_scan": "src/parser"
+    },
+    "netio": {
+      "deps": [],
+      "tag": "v0.1.0",
+      "build": {
+        "status": "passed",
+        "commit": "d69b018b9d"
+      },
+      "tests": "netio.xml",
+      "coverage": "netio.cov.xml",
+      "static": "netio.static.xml",
+      "license_scan": "src/netio",
+      "perf": "perf.json"
+    },
+    "driver": {
+      "deps": [],
+      "tag": "v0.1.0",
+      "build": {
+        "status": "passed",
+        "commit": "d69b018b9d"
+      },
+      "tests": "driver.xml",
+      "license_scan": "src/driver"
+    },
+    "sanitizers": {
+      "deps": [
+        "parser",
+        "netio"
+      ],
+      "tag": "v0.1.0",
+      "build": {
+        "status": "passed",
+        "commit": "d69b018b9d"
+      },
+      "tests": "sanitizers.xml",
+      "license": "MIT"
+    },
+    "arm64": {
+      "deps": [
+        "parser",
+        "netio"
+      ],
+      "tag": "v0.1.0",
+      "build": {
+        "status": "passed",
+        "commit": "d69b018b9d"
+      },
+      "license": "MIT"
+    },
+    "scenarios": {
+      "deps": [
+        "netio"
+      ],
+      "tag": "v0.1.0",
+      "build": {
+        "status": "passed",
+        "commit": "d69b018b9d"
+      },
+      "tests": "scenarios.xml",
+      "license": "MIT"
+    }
+  }
+}

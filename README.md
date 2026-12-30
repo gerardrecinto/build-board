@@ -164,6 +164,10 @@ curl 'localhost:8080/api/history?module=runtime'
 - More static analysis errors than `max_static_errors`, a perf regression past the limit, a license not on the allowlist (or none declared when an allowlist exists).
 - A dependency on an unknown module, a module that depends on itself, or a cycle, which is printed as `a -> b -> a`.
 
+## C/C++ networking SDK support
+
+`examples/networking/` gates a release of [embedded-networking-lab](https://github.com/gerardrecinto/embedded-networking-lab): GCC and Clang builds, unit tests, coverage, cppcheck, sanitizers, ARM64 cross build, 12 network fault scenarios, a Linux driver in QEMU and a benchmark comparison. [How it works](examples/networking) and [the board](https://gerardrecinto.github.io/build-board/networking/) from a recorded run.
+
 ## Jenkins, Windows and the firmware library
 
 - `Jenkinsfile` runs the tests, plans three SDKs in parallel, then gates the firmware SDK. `vars/buildBoard.groovy` is the step a module's Jenkinsfile calls: it writes the page first, then runs `check` so a failed gate fails the build with the page still archived. Both parse as Groovy; I have not run them on a Jenkins server.

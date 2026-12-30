@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<testsuites tests="14" failures="0" disabled="0" errors="0" time="0." timestamp="2026-12-30T00:58:07.496" name="AllTests">
+  <testsuite name="Checksum" tests="2" failures="0" disabled="0" skipped="0" errors="0" time="0." timestamp="2026-12-30T00:58:07.496">
+    <testcase name="Rfc1071Example" file="/home/runner/work/build-board/build-board/lab/tests/test_parser.cpp" line="17" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.496" classname="Checksum" />
+    <testcase name="OddLengthPadsLowByte" file="/home/runner/work/build-board/build-board/lab/tests/test_parser.cpp" line="23" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.496" classname="Checksum" />
+  </testsuite>
+  <testsuite name="Parser" tests="11" failures="0" disabled="0" skipped="0" errors="0" time="0." timestamp="2026-12-30T00:58:07.496">
+    <testcase name="DecodesEveryProtocolOnBothStacks" file="/home/runner/work/build-board/build-board/lab/tests/test_parser.cpp" line="29" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.496" classname="Parser" />
+    <testcase name="PortsAreHostOrder" file="/home/runner/work/build-board/build-board/lab/tests/test_parser.cpp" line="46" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.496" classname="Parser" />
+    <testcase name="EveryTruncationIsRejected" file="/home/runner/work/build-board/build-board/lab/tests/test_parser.cpp" line="56" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.496" classname="Parser" />
+    <testcase name="EthernetPaddingIsNotPayload" file="/home/runner/work/build-board/build-board/lab/tests/test_parser.cpp" line="67" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.496" classname="Parser" />
+    <testcase name="RejectsLyingLengths" file="/home/runner/work/build-board/build-board/lab/tests/test_parser.cpp" line="76" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.496" classname="Parser" />
+    <testcase name="RejectsCorruption" file="/home/runner/work/build-board/build-board/lab/tests/test_parser.cpp" line="95" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.496" classname="Parser" />
+    <testcase name="UdpZeroChecksumOnlyValidOnIpv4" file="/home/runner/work/build-board/build-board/lab/tests/test_parser.cpp" line="111" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.496" classname="Parser" />
+    <testcase name="LaterFragmentHasNoL4" file="/home/runner/work/build-board/build-board/lab/tests/test_parser.cpp" line="121" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.496" classname="Parser" />
+    <testcase name="Ipv6ExtensionHeaderThatOverrunsIsRejected" file="/home/runner/work/build-board/build-board/lab/tests/test_parser.cpp" line="132" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.496" classname="Parser" />
+    <testcase name="VlanTag" file="/home/runner/work/build-board/build-board/lab/tests/test_parser.cpp" line="140" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.496" classname="Parser" />
+    <testcase name="NullAndUnknown" file="/home/runner/work/build-board/build-board/lab/tests/test_parser.cpp" line="150" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.496" classname="Parser" />
+  </testsuite>
+  <testsuite name="Pcap" tests="1" failures="0" disabled="0" skipped="0" errors="0" time="0." timestamp="2026-12-30T00:58:07.496">
+    <testcase name="RejectsOversizedRecordAndBadMagic" file="/home/runner/work/build-board/build-board/lab/tests/test_parser.cpp" line="159" status="run" result="completed" time="0." timestamp="2026-12-30T00:58:07.496" classname="Pcap" />
+  </testsuite>
+</testsuites>
